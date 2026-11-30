@@ -1,0 +1,1064 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, Info, XCircle } from 'lucide-react';
+import {
+  createInitialState,
+  createZeroResetState,
+  DEFAULT_COMPANY_LOGO,
+  DEFAULT_ITEMS,
+  SAMPLE_PAYMENT_RECEIPT_01,
+  SIX_HOURS_MS,
+} from './data/defaults';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { usePWAInstall } from './hooks/usePWAInstall';
+import { subscribeWorkspaceAuth, type WorkspaceUser } from './services/googleSync';
+import type {
+  AppState,
+  AttendanceRecord,
+  ConstructionItem,
+  Contractor,
+  Drawing,
+  DrawingStatus,
+  Expense,
+  InvoiceDoc,
+  Payment,
+  Project,
+  Purchase,
+  Shift,
+  SiteLog,
+  SystemSettings,
+  TabId,
+  VoucherPayload,
+  Worker,
+} from './types';
+import {
+  analyzeItemPriceVariance,
+  evaluateContractorAlerts,
+  getEgyptDateISO,
+} from './utils/calculations';
+import { parseVerificationSearch } from './utils/digitalVerify';
+import { playReminderChime, uid, type UploadedFilePayload } from './utils/fileHelpers';
+import { DashboardView } from './components/DashboardView';
+import { DigitalVerificationView } from './components/DigitalVerificationView';
+import { DrawingsView } from './components/DrawingsView';
+import { ExpensesView } from './components/ExpensesView';
+import { Footer } from './components/Footer';
+import { GeologyClimateAiView } from './components/GeologyClimateAiView';
+import { Header } from './components/Header';
+import { InvoiceView } from './components/InvoiceView';
+import { ContractorsView, ItemsDbView, MarketSearchView } from './components/ItemsAndContractorsViews';
+import { LaborView } from './components/LaborView';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import {
+  CloudSyncModal,
+  ConfirmModal,
+  InstallAppModal,
+  LightboxModal,
+  PrintVoucherContainer,
+  ReminderModal,
+  SettingsModal,
+} from './components/Modals';
+import { PaymentsView, paymentToVoucher } from './components/PaymentsView';
+import { ProjectsView } from './components/ProjectsView';
+import { PurchasesView } from './components/PurchasesView';
+import { SiteLogsView } from './components/SiteLogsView';
+import { PrintBookletContainer, SystemBookletModal } from './components/SystemBookletModal';
+import { VoucherModal } from './components/VoucherModal';
+
+const STORAGE_KEY = 'precise_eng_state_v2';
+const ZERO_RESET_FLAG = 'precise_zero_reset_2026_v1';
+
+function loadPersistedState(): AppState {
+  const initial = createInitialState();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const alreadyZeroReset = localStorage.getItem(ZERO_RESET_FLAG) === 'done';
+    if (!raw) {
+      if (!alreadyZeroReset) {
+        localStorage.setItem(ZERO_RESET_FLAG, 'done');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+      }
+      return initial;
+    }
+    const parsed = JSON.parse(raw) as Partial<AppState>;
+    const mergedPayments = (parsed.payments || initial.payments).map((p) =>
+      p.id === 'pay_01' && p.receiptData === DEFAULT_COMPANY_LOGO
+        ? {
+            ...p,
+            receiptData: SAMPLE_PAYMENT_RECEIPT_01,
+            receiptName: 'instapay_transfer_IPN884210.svg',
+            receiptType: 'image/svg+xml',
+          }
+        : p
+    );
+    const defaultExpMap = new Map(initial.expenses.map((e) => [e.id, e]));
+    const mergedExpenses = (parsed.expenses || initial.expenses).map((e) => {
+      if (!e.receiptData && defaultExpMap.has(e.id)) {
+        const seed = defaultExpMap.get(e.id)!;
+        return {
+          ...e,
+          receiptData: seed.receiptData,
+          receiptName: seed.receiptName,
+          receiptType: seed.receiptType,
+        };
+      }
+      return e;
+    });
+    const defaultPurMap = new Map(initial.purchases.map((p) => [p.id, p]));
+    const mergedPurchases = (parsed.purchases || initial.purchases).map((p) => {
+      if (!p.receiptData && defaultPurMap.has(p.id)) {
+        const seed = defaultPurMap.get(p.id)!;
+        return {
+          ...p,
+          receiptData: seed.receiptData,
+          receiptName: seed.receiptName,
+          receiptType: seed.receiptType,
+        };
+      }
+      return p;
+    });
+
+    const defaultItemMap = new Map(DEFAULT_ITEMS.map((it) => [it.id, it]));
+    const oldDefaultCategories = new Set([
+      'مسامير وخوابير وإكسسوارات',
+      'سباكة وصحي',
+      'كهرباء',
+      'دهانات وجبس',
+    ]);
+    const parsedItems = Array.isArray(parsed.items) ? parsed.items : initial.items;
+    const upgradedParsedItems = parsedItems.map((it) => {
+      const def = defaultItemMap.get(it.id);
+      if (!def) return it;
+      const shouldUpgradeCategory =
+        oldDefaultCategories.has(it.category) || it.id === 'it008' || it.id === 'it009';
+      return {
+        ...it,
+        category: shouldUpgradeCategory ? def.category : it.category,
+        nameAr: it.id === 'it02' ? def.nameAr : it.nameAr,
+        nameEn: it.id === 'it02' ? def.nameEn : it.nameEn,
+        brand: it.brand || def.brand,
+        updatedAt: it.updatedAt || def.updatedAt,
+        priceSource: it.priceSource || def.priceSource,
+      };
+    });
+    const parsedItemMap = new Map(upgradedParsedItems.map((it) => [it.id, it]));
+    const customUserItems = upgradedParsedItems.filter((it) => !defaultItemMap.has(it.id));
+    const orderedDefaultItems = DEFAULT_ITEMS.map((def) => parsedItemMap.get(def.id) || def);
+    const mergedItems = [...customUserItems, ...orderedDefaultItems];
+
+    const cleanedTabLabels = { ...(parsed.settings?.tabLabels || {}) };
+    if (cleanedTabLabels.items?.ar?.includes('المصر') || cleanedTabLabels.items?.en?.includes('Egypt')) {
+      delete cleanedTabLabels.items;
+    }
+    if (cleanedTabLabels.search?.ar?.includes('المصر') || cleanedTabLabels.search?.en?.includes('Egypt')) {
+      delete cleanedTabLabels.search;
+    }
+
+    const cleanedSettings: SystemSettings = {
+      ...initial.settings,
+      ...(parsed.settings || {}),
+      tabLabels: cleanedTabLabels,
+    };
+
+    if (!alreadyZeroReset) {
+      const zeroed = createZeroResetState({
+        settings: cleanedSettings,
+        items: mergedItems,
+        shifts: Array.isArray(parsed.shifts) && parsed.shifts.length > 0 ? parsed.shifts : initial.shifts,
+      });
+      localStorage.setItem(ZERO_RESET_FLAG, 'done');
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(zeroed));
+      return zeroed;
+    }
+
+    return {
+      ...initial,
+      ...parsed,
+      items: mergedItems,
+      payments: mergedPayments,
+      expenses: mergedExpenses,
+      purchases: mergedPurchases,
+      settings: cleanedSettings,
+      currentInvoice: {
+        ...initial.currentInvoice,
+        ...(parsed.currentInvoice || {}),
+      },
+    };
+  } catch {
+    return initial;
+  }
+}
+
+export default function App() {
+  const [state, setState] = useState<AppState>(() => loadPersistedState());
+  const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const [verifySearch, setVerifySearch] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.search : ''
+  );
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [workspaceUser, setWorkspaceUser] = useState<WorkspaceUser | null>(null);
+
+  // Modals & transient UI
+  const [showSettings, setShowSettings] = useState(false);
+  const [showCloudSync, setShowCloudSync] = useState(false);
+  const [showInstallModal, setShowInstallModal] = useState(false);
+  const [showReminderModal, setShowReminderModal] = useState(false);
+  const [showBooklet, setShowBooklet] = useState(false);
+  const [lightboxItem, setLightboxItem] = useState<{ src: string; title: string; type: string } | null>(null);
+  const [activeVoucher, setActiveVoucher] = useState<VoucherPayload | null>(null);
+  const [toast, setToast] = useState<{ msg: string; tone: 'success' | 'error' | 'info' } | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
+
+  const { canNativeInstall, isStandalone, isIOS, triggerNativeInstall } = usePWAInstall();
+  const { isOnline, swReady } = useOnlineStatus();
+
+  const showToast = useCallback((msg: string, tone: 'success' | 'error' | 'info' = 'success') => {
+    setToast({ msg, tone });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // Persist AppState to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Storage quota warning ignored gracefully
+    }
+  }, [state]);
+
+  // Sync HTML dir and lang attributes
+  useEffect(() => {
+    const lang = state.settings.lang;
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }, [state.settings.lang]);
+
+  // Subscribe to Firebase Google Workspace auth state
+  useEffect(() => {
+    return subscribeWorkspaceAuth(setWorkspaceUser);
+  }, []);
+
+  // Sync browser back/forward navigation for digital QR verification links (?verify=...)
+  useEffect(() => {
+    const onPopState = () => {
+      setVerifySearch(window.location.search);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const handleOpenDigitalView = useCallback((url: string) => {
+    try {
+      const parsed = new URL(url, window.location.origin);
+      const target = `${parsed.pathname}${parsed.search}`;
+      window.history.pushState({}, '', target);
+      setVerifySearch(parsed.search);
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    } catch {
+      // Fallback for relative search string
+      if (url.startsWith('?')) {
+        window.history.pushState({}, '', `/${url}`);
+        setVerifySearch(url);
+      }
+    }
+  }, []);
+
+  const handleExitVerification = useCallback(() => {
+    const cleanPath = window.location.pathname || '/';
+    window.history.pushState({}, '', cleanPath);
+    setVerifySearch('');
+  }, []);
+
+  // 1-second live heartbeat for project timers, Egypt clock, and 6-hour expense reminder
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+
+      setState((prev) => {
+        if (prev.settings.reminderEnabled && current >= prev.settings.reminderNextAt) {
+          if (prev.settings.reminderSound) {
+            playReminderChime();
+          }
+          if (
+            prev.settings.reminderBrowserNotif &&
+            'Notification' in window &&
+            Notification.permission === 'granted'
+          ) {
+            try {
+              new Notification('Precise Engineering Co.', {
+                body:
+                  prev.settings.lang === 'ar'
+                    ? 'حان موعد مراجعة وتسجيل المنصرفات الإدارية والتشغيلية (كل 6 ساعات).'
+                    : 'Time for your 6-hour daily expense logging check.',
+                icon: '/pwa-192x192.png',
+              });
+            } catch {
+              // Ignore notification error
+            }
+          }
+          setShowReminderModal(true);
+          return {
+            ...prev,
+            settings: {
+              ...prev.settings,
+              reminderNextAt: current + SIX_HOURS_MS,
+            },
+          };
+        }
+        return prev;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const isAr = state.settings.lang === 'ar';
+
+  const updateSettings = useCallback((patch: Partial<SystemSettings>) => {
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
+  }, []);
+
+  const handleToggleLang = () => {
+    updateSettings({ lang: state.settings.lang === 'ar' ? 'en' : 'ar' });
+  };
+
+  const handleSnoozeReminder = () => {
+    updateSettings({ reminderNextAt: Date.now() + SIX_HOURS_MS });
+    setShowReminderModal(false);
+    showToast(isAr ? 'تم تأجيل تنبيه المنصرفات لمدة 6 ساعات قادمة.' : 'Reminder snoozed for 6 hours.', 'info');
+  };
+
+  const handleTriggerReminderNow = () => {
+    if (state.settings.reminderSound) playReminderChime();
+    setShowReminderModal(true);
+  };
+
+  const handlePushToInvoice = (desc: string, unit: string, qty: number, price: number) => {
+    setState((prev) => ({
+      ...prev,
+      currentInvoice: {
+        ...prev.currentInvoice,
+        items: [...prev.currentInvoice.items, { id: uid('li'), desc, unit, qty, price }],
+        updatedAt: Date.now(),
+      },
+    }));
+    showToast(isAr ? `تمت إضافة "${desc}" إلى الفاتورة بنجاح.` : `Added "${desc}" to Invoice.`, 'success');
+  };
+
+  const handlePrintActiveVoucher = () => {
+    if (!activeVoucher) return;
+    document.body.classList.add('printing-voucher');
+    const cleanup = () => {
+      document.body.classList.remove('printing-voucher');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.setTimeout(() => {
+      window.print();
+      window.setTimeout(cleanup, 600);
+    }, 100);
+  };
+
+  const handlePrintBooklet = () => {
+    document.body.classList.add('printing-booklet');
+    const cleanup = () => {
+      document.body.classList.remove('printing-booklet');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.setTimeout(() => {
+      window.print();
+      window.setTimeout(cleanup, 600);
+    }, 100);
+  };
+
+  const requestConfirm = (opts: {
+    title: string;
+    message: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => void;
+  }) => {
+    setConfirmDialog({ open: true, ...opts });
+  };
+
+  const handleZeroResetSystem = () => {
+    requestConfirm({
+      title: isAr ? 'تفريغ النظام بالكامل (تصفير البيانات)' : 'Zero-Reset Entire System',
+      message: isAr
+        ? 'سيتم تصفير جميع المشاريع والعملاء والدفعات والمصاريف والمشتريات والعمالة والمقاولين والمخططات وتقارير الموقع والفواتير المحفوظة إلى صفر (مع الإبقاء على هوية الشركة وقاعدة بنود وأسعار البناء). هل تريد المتابعة؟'
+        : 'All projects, clients, payments, expenses, purchases, labor, contractors, drawings, site logs, and saved invoices will be wiped to ZERO (company branding & BOQ catalog are preserved). Continue?',
+      confirmLabel: isAr ? 'تأكيد التفريغ (زيرو)' : 'Confirm Zero-Reset',
+      danger: true,
+      onConfirm: () => {
+        setState((prev) => createZeroResetState(prev));
+        setShowSettings(false);
+        setActiveTab('dashboard');
+        showToast(
+          isAr
+            ? 'تم تفريغ النظام بالكامل وتصفير جميع العدادات والمعاملات بنجاح.'
+            : 'System zero-reset complete — all counters and records are now at zero.',
+          'success'
+        );
+      },
+    });
+  };
+
+  const contractorAlerts = evaluateContractorAlerts(state.contractors, getEgyptDateISO());
+
+  const badges: Partial<Record<TabId, number>> = {
+    projects: state.projects.filter((p) => p.status === 'active').length,
+    drawings: state.drawings.filter((d) => d.status !== 'approved').length,
+    site: state.siteLogs.filter((l) => l.status === 'open').length,
+    purchases: state.purchases.filter((p) => !p.paid).length,
+    items: state.items.filter(
+      (it) =>
+        typeof it.marketPrice === 'number' &&
+        it.marketPrice > 0 &&
+        analyzeItemPriceVariance(it.price, it.marketPrice, 10).severity === 'critical'
+    ).length,
+    contractors: state.settings.contractAlertsEnabled !== false ? contractorAlerts.urgentCount : 0,
+  };
+
+  const verificationResult = parseVerificationSearch(verifySearch);
+
+  if (verificationResult) {
+    return (
+      <>
+        <DigitalVerificationView
+          result={verificationResult}
+          state={state}
+          onExitVerification={handleExitVerification}
+          onOpenLightbox={(src, title, type) => setLightboxItem({ src, title, type })}
+          onToast={showToast}
+        />
+        <LightboxModal item={lightboxItem} onClose={() => setLightboxItem(null)} />
+        {toast && (
+          <div
+            role="status"
+            className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-extrabold shadow-xl border flex items-center gap-2 no-print ${
+              toast.tone === 'error'
+                ? 'bg-rose-700 text-white border-rose-500'
+                : toast.tone === 'info'
+                  ? 'bg-[#0b2242] text-white border-sky-400/40'
+                  : 'bg-emerald-700 text-white border-emerald-500'
+            }`}
+          >
+            {toast.tone === 'error' ? (
+              <XCircle className="w-4 h-4 shrink-0" />
+            ) : toast.tone === 'info' ? (
+              <Info className="w-4 h-4 shrink-0 text-sky-300" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            )}
+            <span>{toast.msg}</span>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div id="app-shell" className="min-h-screen flex flex-col">
+        <Header
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          settings={state.settings}
+          nowMs={nowMs}
+          isOnline={isOnline}
+          isStandalone={isStandalone}
+          canNativeInstall={canNativeInstall}
+          badges={badges}
+          onToggleLang={handleToggleLang}
+          onOpenSettings={() => setShowSettings(true)}
+          onOpenCloudSync={() => setShowCloudSync(true)}
+          onOpenInstallModal={() => setShowInstallModal(true)}
+          onOpenBooklet={() => setShowBooklet(true)}
+          onTriggerReminderNow={handleTriggerReminderNow}
+          workspaceConnected={Boolean(workspaceUser)}
+        />
+
+        <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-5">
+          {activeTab === 'dashboard' && (
+            <DashboardView
+              state={state}
+              nowMs={nowMs}
+              onNavigate={setActiveTab}
+              onOpenCloudSync={() => setShowCloudSync(true)}
+              onOpenBooklet={() => setShowBooklet(true)}
+              onTriggerReminder={handleTriggerReminderNow}
+            />
+          )}
+
+          {activeTab === 'projects' && (
+            <ProjectsView
+              state={state}
+              nowMs={nowMs}
+              onAddProject={(project: Project) => {
+                setState((prev) => ({ ...prev, projects: [project, ...prev.projects] }));
+                showToast(isAr ? 'تم إنشاء المشروع وبدء العداد المباشر.' : 'Project created with live timer.', 'success');
+              }}
+              onUpdateProject={(id, patch) => {
+                setState((prev) => ({
+                  ...prev,
+                  projects: prev.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+                }));
+                if (patch.updatedAt) {
+                  showToast(isAr ? 'تم تعديل وتصحيح بيانات المشروع بنجاح.' : 'Project details updated.', 'success');
+                }
+              }}
+              onDeleteProject={(id) => {
+                requestConfirm({
+                  title: isAr ? 'حذف المشروع' : 'Delete Project',
+                  message: isAr ? 'هل أنت متأكد من حذف هذا المشروع من القائمة؟' : 'Are you sure you want to delete this project?',
+                  confirmLabel: isAr ? 'حذف' : 'Delete',
+                  danger: true,
+                  onConfirm: () => {
+                    setState((prev) => ({ ...prev, projects: prev.projects.filter((p) => p.id !== id) }));
+                    showToast(isAr ? 'تم حذف المشروع.' : 'Project deleted.', 'info');
+                  },
+                });
+              }}
+              onNavigate={setActiveTab}
+            />
+          )}
+
+          {activeTab === 'drawings' && (
+            <DrawingsView
+              state={state}
+              onAddDrawing={(drawing: Drawing) => {
+                setState((prev) => ({ ...prev, drawings: [drawing, ...prev.drawings] }));
+                showToast(isAr ? 'تم رفع وحفظ المخطط الهندسي.' : 'Engineering drawing saved.', 'success');
+              }}
+              onUpdateDrawingStatus={(id: string, status: DrawingStatus) => {
+                setState((prev) => ({
+                  ...prev,
+                  drawings: prev.drawings.map((d) => (d.id === id ? { ...d, status } : d)),
+                }));
+              }}
+              onDeleteDrawing={(id) => {
+                setState((prev) => ({ ...prev, drawings: prev.drawings.filter((d) => d.id !== id) }));
+                showToast(isAr ? 'تم حذف المخطط.' : 'Drawing deleted.', 'info');
+              }}
+              onOpenLightbox={(src, title, type) => setLightboxItem({ src, title, type })}
+              onToast={showToast}
+            />
+          )}
+
+          {activeTab === 'site' && (
+            <SiteLogsView
+              state={state}
+              onAddSiteLog={(log: SiteLog) => {
+                setState((prev) => ({ ...prev, siteLogs: [log, ...prev.siteLogs] }));
+                showToast(isAr ? 'تم حفظ تقرير الموقع / WIR.' : 'Site report saved.', 'success');
+              }}
+              onUpdateSiteLogStatus={(id, status) => {
+                setState((prev) => ({
+                  ...prev,
+                  siteLogs: prev.siteLogs.map((l) => (l.id === id ? { ...l, status } : l)),
+                }));
+              }}
+              onDeleteSiteLog={(id) => {
+                setState((prev) => ({ ...prev, siteLogs: prev.siteLogs.filter((l) => l.id !== id) }));
+                showToast(isAr ? 'تم حذف السجل.' : 'Record deleted.', 'info');
+              }}
+              onOpenLightbox={(src, title, type) => setLightboxItem({ src, title, type })}
+              onToast={showToast}
+            />
+          )}
+
+          {activeTab === 'expenses' && (
+            <ExpensesView
+              state={state}
+              nowMs={nowMs}
+              onAddExpense={(expense: Expense) => {
+                setState((prev) => ({ ...prev, expenses: [expense, ...prev.expenses] }));
+                showToast(isAr ? 'تم تسجيل المصروف بنجاح.' : 'Expense recorded.', 'success');
+              }}
+              onUpdateExpense={(id, patch) => {
+                setState((prev) => ({
+                  ...prev,
+                  expenses: prev.expenses.map((e) => (e.id === id ? { ...e, ...patch } : e)),
+                }));
+                showToast(isAr ? 'تم تعديل وتصحيح المصروف بنجاح.' : 'Expense corrected and saved.', 'success');
+              }}
+              onAttachReceipt={(id: string, payload: UploadedFilePayload) => {
+                setState((prev) => ({
+                  ...prev,
+                  expenses: prev.expenses.map((e) =>
+                    e.id === id
+                      ? {
+                          ...e,
+                          receiptData: payload.dataUrl,
+                          receiptName: payload.name,
+                          receiptType: payload.type,
+                        }
+                      : e
+                  ),
+                }));
+                showToast(isAr ? 'تم إرفاق إيصال المصروف بنجاح.' : 'Expense receipt attached.', 'success');
+              }}
+              onDeleteExpense={(id) => {
+                setState((prev) => ({ ...prev, expenses: prev.expenses.filter((e) => e.id !== id) }));
+                showToast(isAr ? 'تم حذف المصروف.' : 'Expense deleted.', 'info');
+              }}
+              onNavigate={setActiveTab}
+              onUpdateSettings={updateSettings}
+              onTriggerReminderNow={handleTriggerReminderNow}
+              onSnoozeReminder={handleSnoozeReminder}
+              onOpenVoucher={(voucher) => setActiveVoucher(voucher)}
+              onOpenLightbox={(src, title, type) => setLightboxItem({ src, title, type })}
+              onToast={showToast}
+            />
+          )}
+
+          {activeTab === 'payments' && (
+            <PaymentsView
+              state={state}
+              onAddPayment={(payment: Payment) => {
+                setState((prev) => ({ ...prev, payments: [payment, ...prev.payments] }));
+                setActiveVoucher(paymentToVoucher(payment));
+                showToast(
+                  isAr ? `تم تسجيل الدفعة وإصدار السند ${payment.voucherNo}.` : `Payment saved (${payment.voucherNo}).`,
+                  'success'
+                );
+              }}
+              onUpdatePayment={(id, patch) => {
+                setState((prev) => ({
+                  ...prev,
+                  payments: prev.payments.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+                }));
+                showToast(isAr ? 'تم تعديل وتصحيح الدفعة بنجاح.' : 'Payment corrected and saved.', 'success');
+              }}
+              onDeletePayment={(id) => {
+                setState((prev) => ({ ...prev, payments: prev.payments.filter((p) => p.id !== id) }));
+                showToast(isAr ? 'تم حذف الدفعة.' : 'Payment deleted.', 'info');
+              }}
+              onNavigate={setActiveTab}
+              onOpenVoucher={(voucher) => setActiveVoucher(voucher)}
+              onOpenDigitalView={handleOpenDigitalView}
+              onOpenLightbox={(src, title, type) => setLightboxItem({ src, title, type })}
+              onToast={showToast}
+            />
+          )}
+
+          {activeTab === 'purchases' && (
+            <PurchasesView
+              state={state}
+              onAddPurchase={(purchase: Purchase) => {
+                setState((prev) => ({ ...prev, purchases: [purchase, ...prev.purchases] }));
+                showToast(isAr ? 'تم تسجيل عملية الشراء.' : 'Purchase recorded.', 'success');
+              }}
+              onUpdatePurchase={(id, patch) => {
+                setState((prev) => ({
+                  ...prev,
+                  purchases: prev.purchases.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+                }));
+                showToast(isAr ? 'تم تعديل وتصحيح عملية الشراء بنجاح.' : 'Purchase corrected and saved.', 'success');
+              }}
+              onAttachReceipt={(id: string, payload: UploadedFilePayload) => {
+                setState((prev) => ({
+                  ...prev,
+                  purchases: prev.purchases.map((p) =>
+                    p.id === id
+                      ? {
+                          ...p,
+                          receiptData: payload.dataUrl,
+                          receiptName: payload.name,
+                          receiptType: payload.type,
+                        }
+                      : p
+                  ),
+                }));
+                showToast(isAr ? 'تم إرفاق فاتورة/إيصال الشراء بنجاح.' : 'Purchase receipt attached.', 'success');
+              }}
+              onTogglePaid={(id) => {
+                setState((prev) => ({
+                  ...prev,
+                  purchases: prev.purchases.map((p) => (p.id === id ? { ...p, paid: !p.paid } : p)),
+                }));
+              }}
+              onDeletePurchase={(id) => {
+                setState((prev) => ({ ...prev, purchases: prev.purchases.filter((p) => p.id !== id) }));
+                showToast(isAr ? 'تم حذف الشراء.' : 'Purchase deleted.', 'info');
+              }}
+              onNavigate={setActiveTab}
+              onPushToInvoice={handlePushToInvoice}
+              onOpenVoucher={(voucher) => setActiveVoucher(voucher)}
+              onOpenLightbox={(src, title, type) => setLightboxItem({ src, title, type })}
+              onToast={showToast}
+            />
+          )}
+
+          {activeTab === 'labor' && (
+            <LaborView
+              state={state}
+              onAddWorker={(worker: Worker) => {
+                setState((prev) => ({ ...prev, workers: [...prev.workers, worker] }));
+                showToast(isAr ? 'تمت إضافة العامل.' : 'Worker added.', 'success');
+              }}
+              onUpdateWorker={(id, patch) => {
+                setState((prev) => ({
+                  ...prev,
+                  workers: prev.workers.map((w) => (w.id === id ? { ...w, ...patch } : w)),
+                }));
+                showToast(isAr ? 'تم تعديل وتصحيح بيانات العامل بنجاح.' : 'Worker details updated.', 'success');
+              }}
+              onDeleteWorker={(id) => {
+                setState((prev) => ({ ...prev, workers: prev.workers.filter((w) => w.id !== id) }));
+              }}
+              onAddShift={(shift: Shift) => {
+                setState((prev) => ({ ...prev, shifts: [...prev.shifts, shift] }));
+                showToast(isAr ? 'تمت إضافة الوردية.' : 'Shift added.', 'success');
+              }}
+              onUpsertAttendance={(record: AttendanceRecord) => {
+                setState((prev) => {
+                  const idx = prev.attendance.findIndex(
+                    (a) => a.date === record.date && a.workerId === record.workerId && a.projectId === record.projectId
+                  );
+                  if (idx >= 0) {
+                    const next = [...prev.attendance];
+                    next[idx] = record;
+                    return { ...prev, attendance: next };
+                  }
+                  return { ...prev, attendance: [...prev.attendance, record] };
+                });
+              }}
+              onMarkAllPresent={(date, projectId) => {
+                setState((prev) => {
+                  const next = [...prev.attendance];
+                  for (const w of prev.workers) {
+                    const idx = next.findIndex(
+                      (a) => a.date === date && a.workerId === w.id && a.projectId === projectId
+                    );
+                    if (idx >= 0) {
+                      next[idx] = { ...next[idx], present: true };
+                    } else {
+                      next.push({
+                        id: uid('att'),
+                        date,
+                        projectId,
+                        workerId: w.id,
+                        shiftId: w.defaultShiftId || prev.shifts[0]?.id || 'sh_day',
+                        present: true,
+                        hours: 8,
+                        overtimeHours: 0,
+                      });
+                    }
+                  }
+                  return { ...prev, attendance: next };
+                });
+                showToast(isAr ? 'تم تحضير جميع العمال بنجاح.' : 'All workers marked present.', 'success');
+              }}
+              onNavigate={setActiveTab}
+              onPushToInvoice={handlePushToInvoice}
+              onToast={showToast}
+            />
+          )}
+
+          {activeTab === 'invoice' && (
+            <InvoiceView
+              state={state}
+              onChangeInvoice={(doc: InvoiceDoc) => setState((prev) => ({ ...prev, currentInvoice: doc }))}
+              onSaveInvoice={(doc: InvoiceDoc) => {
+                setState((prev) => {
+                  const exists = prev.savedInvoices.some((i) => i.id === doc.id);
+                  const savedInvoices = exists
+                    ? prev.savedInvoices.map((i) => (i.id === doc.id ? doc : i))
+                    : [doc, ...prev.savedInvoices];
+                  return { ...prev, savedInvoices };
+                });
+                showToast(isAr ? `تم حفظ المستند ${doc.number} في الأرشيف.` : `Invoice ${doc.number} saved.`, 'success');
+              }}
+              onLoadInvoice={(doc: InvoiceDoc) => {
+                setState((prev) => ({ ...prev, currentInvoice: doc }));
+                showToast(isAr ? `تم فتح المستند ${doc.number}.` : `Loaded ${doc.number}.`, 'info');
+              }}
+              onDeleteSavedInvoice={(id) => {
+                setState((prev) => ({
+                  ...prev,
+                  savedInvoices: prev.savedInvoices.filter((i) => i.id !== id),
+                }));
+              }}
+              onUpdateSettings={updateSettings}
+              onOpenDigitalView={handleOpenDigitalView}
+              onToast={showToast}
+            />
+          )}
+
+          {activeTab === 'items' && (
+            <ItemsDbView
+              state={state}
+              onAddItem={(item: ConstructionItem) => {
+                setState((prev) => ({ ...prev, items: [item, ...prev.items] }));
+                showToast(isAr ? 'تمت إضافة البند لقاعدة البيانات.' : 'BOQ item added.', 'success');
+              }}
+              onUpdateItem={(id, patch) => {
+                setState((prev) => ({
+                  ...prev,
+                  items: prev.items.map((it) => (it.id === id ? { ...it, ...patch } : it)),
+                }));
+              }}
+              onSaveMarketComparisons={(comparisons, checkedAt) => {
+                const map = new Map(comparisons.map((c) => [c.id, c]));
+                setState((prev) => ({
+                  ...prev,
+                  items: prev.items.map((it) => {
+                    const hit = map.get(it.id);
+                    if (!hit) return it;
+                    return {
+                      ...it,
+                      marketPrice: hit.marketPrice,
+                      marketSource: hit.priceSource || (isAr ? 'تحديث السوق' : 'Market Update'),
+                      marketBrand: hit.brand || it.brand,
+                      marketCheckedAt: checkedAt,
+                    };
+                  }),
+                }));
+              }}
+              onApplyCompetitivePrices={(ids, updatedAt) => {
+                const targetSet = new Set(ids);
+                setState((prev) => ({
+                  ...prev,
+                  items: prev.items.map((it) => {
+                    if (!targetSet.has(it.id) || typeof it.marketPrice !== 'number' || it.marketPrice <= 0) {
+                      return it;
+                    }
+                    return {
+                      ...it,
+                      price: it.marketPrice,
+                      updatedAt,
+                      priceSource: it.marketSource || it.priceSource,
+                      brand: it.marketBrand || it.brand,
+                    };
+                  }),
+                }));
+                showToast(
+                  isAr
+                    ? `تم تحديث السعر التنافسي لـ ${ids.length} صنف بنجاح.`
+                    : `Updated competitive price for ${ids.length} item(s).`,
+                  'success'
+                );
+              }}
+              onDeleteItem={(id) => {
+                setState((prev) => ({ ...prev, items: prev.items.filter((i) => i.id !== id) }));
+              }}
+              onAddToInvoice={handlePushToInvoice}
+              onToast={showToast}
+            />
+          )}
+
+          {activeTab === 'contractors' && (
+            <ContractorsView
+              state={state}
+              onAddContractor={(contractor: Contractor) => {
+                setState((prev) => ({ ...prev, contractors: [...prev.contractors, contractor] }));
+                showToast(isAr ? 'تمت إضافة جهة الاتصال.' : 'Contact added.', 'success');
+              }}
+              onUpdateContractor={(id, patch) => {
+                setState((prev) => ({
+                  ...prev,
+                  contractors: prev.contractors.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+                }));
+              }}
+              onDeleteContractor={(id) => {
+                setState((prev) => ({ ...prev, contractors: prev.contractors.filter((c) => c.id !== id) }));
+                showToast(isAr ? 'تم حذف جهة الاتصال.' : 'Contact removed.', 'info');
+              }}
+              onBillToInvoice={(c) => {
+                setState((prev) => ({
+                  ...prev,
+                  currentInvoice: {
+                    ...prev.currentInvoice,
+                    clientName: c.name,
+                    clientPhone: c.phone,
+                    clientAddress: c.address || prev.currentInvoice.clientAddress,
+                  },
+                }));
+                setActiveTab('invoice');
+                showToast(isAr ? `تم تعيين "${c.name}" في الفاتورة.` : `Set "${c.name}" on Invoice.`, 'success');
+              }}
+              onUpdateSettings={updateSettings}
+              onToast={showToast}
+            />
+          )}
+
+          {activeTab === 'search' && (
+            <MarketSearchView
+              lang={state.settings.lang}
+              onImportToInvoice={handlePushToInvoice}
+              onImportToDb={(item) => {
+                setState((prev) => ({ ...prev, items: [item, ...prev.items] }));
+                showToast(isAr ? 'تم حفظ السعر الجديد بقاعدة البنود والتشطيبات.' : 'Saved to BOQ Database.', 'success');
+              }}
+              onToast={showToast}
+            />
+          )}
+
+          {activeTab === 'geology' && (
+            <GeologyClimateAiView
+              state={state}
+              onToast={showToast}
+              onBack={() => setActiveTab('dashboard')}
+            />
+          )}
+        </main>
+
+        <Footer settings={state.settings} />
+        <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} settings={state.settings} />
+      </div>
+
+      {/* Official Voucher Print Root */}
+      <PrintVoucherContainer
+        voucher={activeVoucher}
+        projectName={
+          activeVoucher
+            ? state.projects.find((p) => p.id === activeVoucher.projectId)?.name || ''
+            : ''
+        }
+        settings={state.settings}
+      />
+
+      {/* Interactive Official Voucher Preview Modal */}
+      <VoucherModal
+        voucher={activeVoucher}
+        projectName={
+          activeVoucher
+            ? state.projects.find((p) => p.id === activeVoucher.projectId)?.name || ''
+            : ''
+        }
+        settings={state.settings}
+        disableEscapeClose={Boolean(lightboxItem)}
+        onUpdateSettings={updateSettings}
+        onPrint={handlePrintActiveVoucher}
+        onOpenDigitalView={handleOpenDigitalView}
+        onPreviewReceipt={(src, title, type) => setLightboxItem({ src, title, type })}
+        onToast={showToast}
+        onClose={() => setActiveVoucher(null)}
+      />
+
+      {/* Modals */}
+      <ConfirmModal
+        open={Boolean(confirmDialog?.open)}
+        title={confirmDialog?.title || ''}
+        message={confirmDialog?.message || ''}
+        confirmLabel={confirmDialog?.confirmLabel || (isAr ? 'تأكيد' : 'Confirm')}
+        cancelLabel={isAr ? 'إلغاء' : 'Cancel'}
+        danger={confirmDialog?.danger}
+        onConfirm={() => {
+          confirmDialog?.onConfirm();
+          setConfirmDialog(null);
+        }}
+        onCancel={() => setConfirmDialog(null)}
+      />
+
+      <ReminderModal
+        open={showReminderModal}
+        lang={state.settings.lang}
+        onGoToExpenses={() => {
+          setShowReminderModal(false);
+          setActiveTab('expenses');
+        }}
+        onSnooze={handleSnoozeReminder}
+        onClose={() => setShowReminderModal(false)}
+      />
+
+      <LightboxModal item={lightboxItem} onClose={() => setLightboxItem(null)} />
+
+      <InstallAppModal
+        open={showInstallModal}
+        lang={state.settings.lang}
+        canNativeInstall={canNativeInstall}
+        isStandalone={isStandalone}
+        isIOS={isIOS}
+        swReady={swReady}
+        onTriggerNativeInstall={triggerNativeInstall}
+        onClose={() => setShowInstallModal(false)}
+      />
+
+      <CloudSyncModal
+        open={showCloudSync}
+        state={state}
+        workspaceUser={workspaceUser}
+        onUpdateSettings={updateSettings}
+        onRestoreState={(restored) => setState(restored)}
+        onImportBoqItems={(imported) => {
+          setState((prev) => ({ ...prev, items: [...imported, ...prev.items] }));
+          showToast(
+            isAr
+              ? `تم استيراد ${imported.length} بند من Google Sheets بنجاح.`
+              : `Imported ${imported.length} BOQ items from Google Sheets.`,
+            'success'
+          );
+        }}
+        onRequestConfirm={requestConfirm}
+        onToast={showToast}
+        onClose={() => setShowCloudSync(false)}
+      />
+
+      <SettingsModal
+        open={showSettings}
+        settings={state.settings}
+        onSaveSettings={(nextSettings) => {
+          setState((prev) => ({ ...prev, settings: nextSettings }));
+          showToast(isAr ? 'تم حفظ إعدادات النظام وتخصيص الأقسام.' : 'Settings saved.', 'success');
+        }}
+        onResetDefaults={() => {
+          const fresh = createInitialState().settings;
+          setState((prev) => ({ ...prev, settings: fresh }));
+          showToast(isAr ? 'تمت استعادة الإعدادات الافتراضية.' : 'Defaults restored.', 'info');
+          setShowSettings(false);
+        }}
+        onZeroResetSystem={handleZeroResetSystem}
+        onClose={() => setShowSettings(false)}
+        onToast={showToast}
+      />
+
+      {/* Official System Operations Booklet Print Container & Interactive Modal */}
+      <PrintBookletContainer settings={state.settings} />
+      <SystemBookletModal
+        open={showBooklet}
+        settings={state.settings}
+        onPrint={handlePrintBooklet}
+        onToast={showToast}
+        onClose={() => setShowBooklet(false)}
+      />
+
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-extrabold shadow-xl border flex items-center gap-2 no-print ${
+            toast.tone === 'error'
+              ? 'bg-rose-700 text-white border-rose-500'
+              : toast.tone === 'info'
+                ? 'bg-[#0b2242] text-white border-sky-400/40'
+                : 'bg-emerald-700 text-white border-emerald-500'
+          }`}
+        >
+          {toast.tone === 'error' ? (
+            <XCircle className="w-4 h-4 shrink-0" />
+          ) : toast.tone === 'info' ? (
+            <Info className="w-4 h-4 shrink-0 text-sky-300" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+          )}
+          <span>{toast.msg}</span>
+        </div>
+      )}
+    </>
+  );
+}

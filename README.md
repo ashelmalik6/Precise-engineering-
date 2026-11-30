@@ -1,11 +1,45 @@
-<div align="center">
+# Precise Engineering Co. — نظام إدارة الأعمال الهندسية والمقاولات
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+نظام متكامل لإدارة المشروعات الهندسية والمقاولات والحسابات (تطبيق ويب تقدمي PWA يعمل أونلاين وأوفلاين)، مصمم لشركة **Precise Engineering Co. — Arch. Loai Hussien Dirar**.
 
-  <h1>Built with AI Studio</h2>
+## أبرز المميزات
+- **إدارة المشروعات** مع العداد الزمني المباشر ومتابعة نسب الإنجاز والميزانيات.
+- **الدورة المالية المتكاملة**: استلام الدفعيات والمقدم، المشتريات والتوريدات، العمال والأجور والورديات، والمنصرفات الإدارية والتشغيلية مع خاصية التعديل والتصحيح في كل مرحلة.
+- **السندات والفواتير والمستخلصات A4** مع التحقق الرقمي السريع عبر **QR Code**.
+- **رسوم بيانية وتحليلات المصاريف والصحة المالية** وتنبيهات انتهاء عقود المقاولين والتوريدات تلقائياً.
+- **إدارة المخططات الهندسية وتقارير الموقع (WIR/RFI)** وقاعدة بنود وأسعار البناء والتشطيبات.
+- **كتيب دليل النظام** قابل للطباعة + تثبيت مباشر كتطبيق على الجوال والكمبيوتر (PWA).
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+---
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## التشغيل السريع على جهازك (Local)
 
-</div>
+المتطلبات: **Node.js 20+**
+
+```bash
+# 1. تثبيت المكتبات
+npm install
+
+# 2. (اختياري) نسخ ملف البيئة لتفعيل خصائص البحث والجيولوجيا
+cp .env.example .env
+
+# 3. تشغيل النظام
+npm run dev
+```
+
+افتح المتصفح على الرابط: `http://localhost:3000`
+
+## أوامر البناء والتشغيل للإنتاج (Production)
+
+```bash
+npm run build
+npm start
+```
+
+## النشر المباشر (Deployment)
+المشروع مهيّأ بالكامل للنشر مباشرة من GitHub عبر **Vercel** (`vercel.json`) أو **Firebase Hosting** (`firebase.json`) أو **Google Cloud Run**.
+عند النشر على Vercel:
+1. ادخل إلى [vercel.com](https://vercel.com) وسجّل الدخول بحساب **GitHub**.
+2. اضغط **Add New Project** واختر هذا المستودع.
+3. (اختياري) أضف متغير البيئة `GEMINI_API_KEY` في قسم Environment Variables.
+4. اضغط **Deploy**.

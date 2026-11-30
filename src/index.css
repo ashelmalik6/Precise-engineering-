@@ -1,0 +1,154 @@
+@import "tailwindcss";
+
+:root {
+  --brand-navy: #0b2242;
+  --brand-navy-deep: #07172e;
+  --brand-blue: #1e4e8c;
+  --brand-sky: #2b6bb0;
+  --brand-cyan: #0ea5e9;
+  --brand-silver: #c4cdd5;
+  --brand-gold: #d9a441;
+  --bg-canvas: #edf2f7;
+}
+
+@layer base {
+  html {
+    font-family: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  html[dir="ltr"] {
+    font-family: 'Inter', 'Cairo', system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: #0f172a;
+    overflow-x: hidden;
+  }
+}
+
+.blueprint-bg {
+  background-color: #0b2242;
+  background-image:
+    linear-gradient(rgba(196, 205, 213, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(196, 205, 213, 0.06) 1px, transparent 1px),
+    radial-gradient(circle at 18% 12%, rgba(43, 107, 176, 0.34), transparent 54%),
+    radial-gradient(circle at 86% 88%, rgba(14, 165, 233, 0.16), transparent 48%);
+  background-size: 26px 26px, 26px 26px, 100% 100%, 100% 100%;
+}
+
+.logo-badge {
+  background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+  box-shadow: 0 6px 18px rgba(7, 23, 46, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.form-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 0.35rem;
+}
+
+.form-input {
+  width: 100%;
+  border-radius: 0.65rem;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  padding: 0.58rem 0.8rem;
+  font-size: 0.875rem;
+  color: #0f172a;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: #2b6bb0;
+  box-shadow: 0 0 0 3px rgba(43, 107, 176, 0.15);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.safe-pb {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.safe-pt {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Official A4 Invoice & Receipt Voucher Print Rules */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  body.printing-voucher #app-shell,
+  body.printing-booklet #app-shell {
+    display: none !important;
+  }
+
+  body.printing-voucher #print-voucher-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    padding: 0 !important;
+  }
+
+  body:not(.printing-voucher) #print-voucher-root {
+    display: none !important;
+  }
+
+  body.printing-booklet #print-booklet-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    padding: 0 !important;
+  }
+
+  body:not(.printing-booklet) #print-booklet-root {
+    display: none !important;
+  }
+
+  .booklet-break-before {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .booklet-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-a4-sheet {
+    box-shadow: none !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+}
+

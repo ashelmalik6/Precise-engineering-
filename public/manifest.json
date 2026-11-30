@@ -1,0 +1,35 @@
+{
+  "id": "/",
+  "name": "Precise Engineering Co. — نظام إدارة الأعمال الهندسية والمقاولات",
+  "short_name": "Precise Eng",
+  "description": "منظومة الإدارة الهندسية والمقاولات المتكاملة لشركة Precise Engineering Co. — Arch. Loai Hussien Dirar",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b2242",
+  "theme_color": "#0b2242",
+  "dir": "rtl",
+  "lang": "ar",
+  "categories": ["business", "productivity", "finance"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

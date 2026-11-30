@@ -1,0 +1,6 @@
+{
+  "name": "Precise Engineering Co.",
+  "description": "نظام إدارة الأعمال الهندسية والمقاولات المتكامل لشركة Precise Engineering Co. — Arch. Loai Hussien Dirar (PWA + Mobile + Cloud Sync)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

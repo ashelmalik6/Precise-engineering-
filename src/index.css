@@ -8,7 +8,17 @@
   --brand-cyan: #0ea5e9;
   --brand-silver: #c4cdd5;
   --brand-gold: #d9a441;
-  --bg-canvas: #edf2f7;
+  --bg-canvas: #f4f5f8;
+
+  /* Architectural Palette Extracted from User's Interior Photo */
+  --crimson-beam: #BA1A24;
+  --crimson-hover: #9E131C;
+  --charcoal-sofa: #191B1F;
+  --sunset-gold: #F59E0B;
+  --cushion-cyan: #00A3E0;
+  --cushion-lime: #52C41A;
+  --cushion-violet: #9333EA;
+  --cushion-yellow: #FACC15;
 }
 
 @layer base {
@@ -28,7 +38,24 @@
   }
 }
 
+/* Default / Architectural Gallery Theme (Extracted directly from user's uploaded photo) */
+html[data-theme="architectural_crimson"],
+html:not([data-theme="classic_navy"]) {
+  --bg-canvas: #f5f6f9;
+}
+
 .blueprint-bg {
+  background-color: #16181C;
+  background-image:
+    linear-gradient(rgba(245, 158, 11, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(245, 158, 11, 0.05) 1px, transparent 1px),
+    radial-gradient(circle at 14% 16%, rgba(186, 26, 36, 0.42), transparent 52%),
+    radial-gradient(circle at 86% 84%, rgba(245, 158, 11, 0.22), transparent 48%),
+    radial-gradient(circle at 50% 10%, rgba(0, 163, 224, 0.12), transparent 40%);
+  background-size: 26px 26px, 26px 26px, 100% 100%, 100% 100%, 100% 100%;
+}
+
+html[data-theme="classic_navy"] .blueprint-bg {
   background-color: #0b2242;
   background-image:
     linear-gradient(rgba(196, 205, 213, 0.06) 1px, transparent 1px),

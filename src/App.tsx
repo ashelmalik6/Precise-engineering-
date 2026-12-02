@@ -6,6 +6,7 @@ import {
   DEFAULT_COMPANY_LOGO,
   DEFAULT_ITEMS,
   SAMPLE_PAYMENT_RECEIPT_01,
+  SAMPLE_PROJECT_NOTES,
   SIX_HOURS_MS,
 } from './data/defaults';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
@@ -41,6 +42,7 @@ import { DashboardView } from './components/DashboardView';
 import { DigitalVerificationView } from './components/DigitalVerificationView';
 import { DrawingsView } from './components/DrawingsView';
 import { ExpensesView } from './components/ExpensesView';
+import { FinishingElectricalSpecsView } from './components/FinishingElectricalSpecsView';
 import { Footer } from './components/Footer';
 import { GeologyClimateAiView } from './components/GeologyClimateAiView';
 import { Header } from './components/Header';
@@ -153,9 +155,20 @@ function loadPersistedState(): AppState {
       delete cleanedTabLabels.search;
     }
 
+    const mergedProjects = (parsed.projects || initial.projects).map((proj) => {
+      if (!proj.notesList || proj.notesList.length === 0) {
+        return {
+          ...proj,
+          notesList: SAMPLE_PROJECT_NOTES.map((n) => ({ ...n, projectId: proj.id })),
+        };
+      }
+      return proj;
+    });
+
     const cleanedSettings: SystemSettings = {
       ...initial.settings,
       ...(parsed.settings || {}),
+      themePreset: parsed.settings?.themePreset || 'architectural_crimson',
       tabLabels: cleanedTabLabels,
     };
 
@@ -173,6 +186,7 @@ function loadPersistedState(): AppState {
     return {
       ...initial,
       ...parsed,
+      projects: mergedProjects,
       items: mergedItems,
       payments: mergedPayments,
       expenses: mergedExpenses,
@@ -243,6 +257,12 @@ export default function App() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [state.settings.lang]);
+
+  // Sync theme preset attribute on HTML root
+  useEffect(() => {
+    const theme = state.settings.themePreset || 'architectural_crimson';
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [state.settings.themePreset]);
 
   // Subscribe to Firebase Google Workspace auth state
   useEffect(() => {
@@ -489,6 +509,7 @@ export default function App() {
           onOpenBooklet={() => setShowBooklet(true)}
           onTriggerReminderNow={handleTriggerReminderNow}
           workspaceConnected={Boolean(workspaceUser)}
+          onUpdateSettings={updateSettings}
         />
 
         <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-5">
@@ -533,6 +554,15 @@ export default function App() {
                 });
               }}
               onNavigate={setActiveTab}
+            />
+          )}
+
+          {activeTab === 'specs' && (
+            <FinishingElectricalSpecsView
+              state={state}
+              onNavigate={setActiveTab}
+              onToast={showToast}
+              onUpdateSettings={updateSettings}
             />
           )}
 

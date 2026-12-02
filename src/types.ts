@@ -3,6 +3,7 @@ export type Lang = 'ar' | 'en';
 export type TabId =
   | 'dashboard'
   | 'projects'
+  | 'specs'
   | 'drawings'
   | 'site'
   | 'expenses'
@@ -14,6 +15,39 @@ export type TabId =
   | 'contractors'
   | 'search'
   | 'geology';
+
+export type ProjectNoteCategory =
+  | 'site'
+  | 'client'
+  | 'design'
+  | 'supervision'
+  | 'finance'
+  | 'materials'
+  | 'general';
+
+export type ProjectNotePriority = 'normal' | 'important' | 'urgent';
+
+export interface ProjectChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface ProjectNote {
+  id: string;
+  projectId: string;
+  title: string;
+  content: string;
+  category: ProjectNoteCategory;
+  priority: ProjectNotePriority;
+  date: string;
+  createdAt: number;
+  updatedAt?: number;
+  author?: string;
+  pinned?: boolean;
+  checklist?: ProjectChecklistItem[];
+  colorTag?: string;
+}
 
 export interface Project {
   id: string;
@@ -28,6 +62,7 @@ export interface Project {
   status: 'active' | 'planning' | 'hold' | 'completed';
   progress: number;
   notes?: string;
+  notesList?: ProjectNote[];
   createdAt: number;
   updatedAt?: number;
   correctionNote?: string;
@@ -320,9 +355,131 @@ export interface SystemSettings {
   reminderSound: boolean;
   reminderBrowserNotif: boolean;
   contractAlertsEnabled?: boolean;
+  themePreset?: ThemePalettePreset;
   cloudBackupEmail: string;
   lastCloudSyncAt: number | null;
   lastCloudSyncFileName: string;
+}
+
+export type ThemePalettePreset = 'architectural_crimson' | 'classic_navy';
+
+// Paint and Colors Library Types
+export type PaintFinishType = 'matt' | 'eggshell' | 'semi_gloss' | 'high_gloss';
+export type PaintBrand = 'jotun' | 'ral' | 'caparol' | 'sipes' | 'custom_extracted';
+export type PaintFamily = 'crimson_red' | 'neutral_greige' | 'charcoal_black' | 'sky_cyan' | 'earth_green' | 'sunset_gold' | 'royal_violet';
+
+export interface PaintColorShade {
+  labelAr: string;
+  labelEn: string;
+  hex: string;
+  lightnessPct: number;
+}
+
+export interface PaintColorItem {
+  id: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  brand: PaintBrand;
+  brandNameAr: string;
+  brandNameEn: string;
+  collection: string;
+  family: PaintFamily;
+  hex: string;
+  rgb: string;
+  cmyk?: string;
+  descriptionAr: string;
+  descriptionEn: string;
+  recommendedRoomsAr: string;
+  recommendedRoomsEn: string;
+  defaultFinish: PaintFinishType;
+  availableFinishes: PaintFinishType[];
+  shades: PaintColorShade[];
+  isFromUploadedImage?: boolean;
+}
+
+// Fabrics Catalog Types (Upholstery, Curtains, Linens)
+export type FabricCategory = 'upholstery' | 'curtains' | 'linens_cushions';
+
+export interface FabricItem {
+  id: string;
+  code: string;
+  tradeNameAr: string;
+  tradeNameEn: string;
+  category: FabricCategory;
+  rawMaterialAr: string; // الخام ومكونات النسيج
+  rawMaterialEn: string;
+  compositionAr: string;
+  compositionEn: string;
+  widthCm: number;
+  weightGsm: number;
+  martindaleRubs?: number; // مقاومة الاحتكاك
+  hexColor: string;
+  patternTypeAr: string;
+  patternTypeEn: string;
+  textureAr: string;
+  textureEn: string;
+  featuresAr: string[];
+  featuresEn: string[];
+  careInstructionsAr: string;
+  careInstructionsEn: string;
+  bestUseAr: string;
+  bestUseEn: string;
+  isFromUploadedImage?: boolean;
+}
+
+// Electrical Specifications & Frequencies Types
+export type ElectricalPhaseType = 'single_phase_220v' | 'three_phase_380v';
+
+export interface CableSpecGuide {
+  crossSectionMm2: number;
+  typicalUseAr: string;
+  typicalUseEn: string;
+  recommendedBreakerA: number;
+  maxCurrentA: number;
+  maxPowerKwSinglePhase: number;
+  maxPowerKwThreePhase: number;
+  insulationTypeAr: string;
+  standardColorAr: string;
+}
+
+export interface ElectricalSpecData {
+  phaseGuides: {
+    singlePhase: {
+      voltage: string;
+      frequency: string;
+      lineTypeAr: string;
+      lineTypeEn: string;
+      conductorsAr: string;
+      usageAr: string;
+      colorCodeAr: string;
+    };
+    threePhase: {
+      voltage: string;
+      frequency: string;
+      lineTypeAr: string;
+      lineTypeEn: string;
+      conductorsAr: string;
+      usageAr: string;
+      colorCodeAr: string;
+    };
+  };
+  frequencyGuide: {
+    hz50: {
+      hz: number;
+      regionAr: string;
+      motorRpm2Pole: number;
+      notesAr: string;
+    };
+    hz60: {
+      hz: number;
+      regionAr: string;
+      motorRpm2Pole: number;
+      notesAr: string;
+    };
+    conversionWarningAr: string;
+  };
+  cableGuides: CableSpecGuide[];
 }
 
 export interface AppState {

@@ -1329,6 +1329,53 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
+          {/* Theme Palette Setting */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+            <div className="text-xs font-black text-[#191B1F]">
+              {isAr ? 'نمط الألوان العام للنظام (Theme Palette)' : 'System Theme Palette'}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setDraft({ ...draft, themePreset: 'architectural_crimson' })}
+                className={`p-2.5 rounded-xl border text-start flex items-center gap-2.5 transition cursor-pointer ${
+                  (draft.themePreset || 'architectural_crimson') === 'architectural_crimson'
+                    ? 'bg-white border-[#BA1A24] ring-2 ring-[#BA1A24]/20 shadow-xs'
+                    : 'bg-white/60 border-slate-200 hover:bg-white'
+                }`}
+              >
+                <div className="flex items-center -space-x-1 rtl:space-x-reverse">
+                  <span className="w-4 h-4 rounded-full bg-[#BA1A24] border border-white inline-block" />
+                  <span className="w-4 h-4 rounded-full bg-[#191B1F] border border-white inline-block" />
+                  <span className="w-4 h-4 rounded-full bg-[#F59E0B] border border-white inline-block" />
+                </div>
+                <div>
+                  <div className="font-black text-slate-900">{isAr ? 'ألوان المعرض المعماري الحديث' : 'Architectural Gallery'}</div>
+                  <div className="text-[10px] text-slate-500">{isAr ? 'مستنبط من صورة الديكور (أحمر، كربوني، ذهبي، سيان)' : 'Extracted from uploaded room photo'}</div>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDraft({ ...draft, themePreset: 'classic_navy' })}
+                className={`p-2.5 rounded-xl border text-start flex items-center gap-2.5 transition cursor-pointer ${
+                  draft.themePreset === 'classic_navy'
+                    ? 'bg-white border-[#0b2242] ring-2 ring-[#0b2242]/20 shadow-xs'
+                    : 'bg-white/60 border-slate-200 hover:bg-white'
+                }`}
+              >
+                <div className="flex items-center -space-x-1 rtl:space-x-reverse">
+                  <span className="w-4 h-4 rounded-full bg-[#0b2242] border border-white inline-block" />
+                  <span className="w-4 h-4 rounded-full bg-[#1e4e8c] border border-white inline-block" />
+                  <span className="w-4 h-4 rounded-full bg-[#d9a441] border border-white inline-block" />
+                </div>
+                <div>
+                  <div className="font-black text-slate-900">{isAr ? 'الكحلي الهندسي الكلاسيكي' : 'Classic Engineering Navy'}</div>
+                  <div className="text-[10px] text-slate-500">{isAr ? 'النمط التقليدي لشركة بريساسي' : 'Traditional navy & royal blue'}</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
           {/* Logo Overrides */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
             <div className="rounded-xl border border-slate-200 p-3 space-y-2">

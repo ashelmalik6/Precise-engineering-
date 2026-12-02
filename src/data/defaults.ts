@@ -108,6 +108,7 @@ export const MAK_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 
 export const DEFAULT_TAB_LABELS: Record<TabId, { ar: string; en: string }> = {
   dashboard: { ar: 'لوحة التحكم', en: 'Dashboard' },
   projects: { ar: 'المشروعات', en: 'Projects' },
+  specs: { ar: 'مكتبة الألوان والتشطيبات والكهرباء', en: 'Finishing & Electrical Specs' },
   drawings: { ar: 'المخططات الهندسية', en: 'Drawings' },
   site: { ar: 'تقارير الموقع WIR', en: 'Site & WIR' },
   expenses: { ar: 'المنصرفات', en: 'Expenses' },
@@ -518,12 +519,15 @@ export function createInitialState(): AppState {
       reminderSound: true,
       reminderBrowserNotif: false,
       contractAlertsEnabled: true,
+      themePreset: 'architectural_crimson',
       cloudBackupEmail: 'Loai171@gmail.com',
       lastCloudSyncAt: null,
       lastCloudSyncFileName: '',
     },
   };
 }
+
+export * from './finishingAndElectricalData';
 
 /**
  * Reset every operational transaction, client/project, financial ledger,

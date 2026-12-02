@@ -4,6 +4,7 @@ import {
   Clock,
   FolderKanban,
   MapPin,
+  NotebookPen,
   Pencil,
   Plus,
   Receipt,
@@ -11,6 +12,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { ProjectNotesModal } from './ProjectNotesModal';
 import type { AppState, Project, TabId } from '../types';
 import {
   calculateProjectFinancials,
@@ -47,6 +49,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | Project['status']>('all');
   const [mapPreviewId, setMapPreviewId] = useState<string | null>(null);
+  const [notesProject, setNotesProject] = useState<Project | null>(null);
 
   const [name, setName] = useState('');
   const [client, setClient] = useState('');
@@ -466,6 +469,19 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <button
                         type="button"
+                        data-testid={`project-notes-btn-${project.id}`}
+                        onClick={() => setNotesProject(project)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#BA1A24]/30 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 text-[11px] font-black text-[#BA1A24] cursor-pointer transition shadow-2xs"
+                        title={isAr ? 'فتح نوتة وملاحظات المشروع' : 'Open project notebook'}
+                      >
+                        <NotebookPen className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'نوتة الملاحظات' : 'Notebook'}</span>
+                        <span className="rounded-full bg-[#BA1A24] text-white px-1.5 py-0.2 text-[10px] font-bold tabular-nums">
+                          {(project.notesList || []).length}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
                         data-testid={`edit-project-${project.id}`}
                         onClick={() => handleStartEdit(project)}
                         className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-1.5 text-[11px] font-extrabold text-amber-900 cursor-pointer"
@@ -649,12 +665,60 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                       />
                     </div>
                   )}
+
+                  {/* Project Notes Snippet / Preview Card */}
+                  {project.notesList && project.notesList.length > 0 && (
+                    <div className="mt-3 rounded-xl border border-rose-100 bg-rose-50/30 p-2.5 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-extrabold text-[#BA1A24] inline-flex items-center gap-1">
+                          <NotebookPen className="w-3 h-3" />
+                          {isAr ? 'أحدث ملاحظات النوتة المسجلة:' : 'Latest notebook note:'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setNotesProject(project)}
+                          className="font-bold text-[#BA1A24] hover:underline cursor-pointer"
+                        >
+                          {isAr ? `عرض الكل (${project.notesList.length}) ←` : `View all (${project.notesList.length}) →`}
+                        </button>
+                      </div>
+                      {(() => {
+                        const topNote = project.notesList.find((n) => n.pinned) || project.notesList[0];
+                        const chkCount = topNote.checklist?.length || 0;
+                        const doneCount = topNote.checklist?.filter((c) => c.done).length || 0;
+                        return (
+                          <div className="text-xs text-slate-700">
+                            <span className="font-bold text-slate-900">{topNote.title}:</span>{' '}
+                            <span className="line-clamp-1">{topNote.content}</span>
+                            {chkCount > 0 && (
+                              <span className="text-[10px] text-emerald-800 font-bold block mt-0.5">
+                                ✓ {doneCount}/{chkCount} {isAr ? 'مهام مراجعة مكتملة' : 'tasks completed'}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
                 </div>
               </article>
             );
           })}
         </div>
       )}
+
+      {/* Project Notebook Interactive Modal */}
+      <ProjectNotesModal
+        open={Boolean(notesProject)}
+        project={notesProject}
+        lang={lang}
+        onClose={() => setNotesProject(null)}
+        onUpdateProjectNotes={(projId, nextNotes) => {
+          onUpdateProject(projId, { notesList: nextNotes, updatedAt: Date.now() });
+          // Also sync active notesProject in local state
+          setNotesProject((prev) => (prev && prev.id === projId ? { ...prev, notesList: nextNotes } : prev));
+        }}
+      />
     </div>
   );
 };

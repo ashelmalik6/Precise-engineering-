@@ -18,6 +18,7 @@ import {
   Layers,
   Loader2,
   MapPin,
+  Palette,
   Plus,
   Receipt,
   RefreshCw,
@@ -267,6 +268,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             >
               <FileText className="w-4 h-4" />
               <span>{isAr ? 'فاتورة / مستخلص A4' : 'A4 Invoice'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('specs')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#BA1A24] hover:bg-[#9E131C] text-white px-3.5 py-2 text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer"
+            >
+              <Palette className="w-4 h-4 text-amber-300" />
+              <span>{isAr ? 'مكتبة الألوان والتشطيبات والكهرباء' : 'Colors & Electrical'}</span>
             </button>
             <button
               type="button"

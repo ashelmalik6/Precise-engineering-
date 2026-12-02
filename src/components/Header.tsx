@@ -14,6 +14,7 @@ import {
   Layers,
   LayoutDashboard,
   Mail,
+  Palette,
   Phone,
   Receipt,
   Search,
@@ -44,11 +45,13 @@ interface HeaderProps {
   onOpenInstallModal: () => void;
   onTriggerReminderNow: () => void;
   workspaceConnected: boolean;
+  onUpdateSettings?: (patch: Partial<SystemSettings>) => void;
 }
 
 const TAB_ORDER: Array<{ id: TabId; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'dashboard', icon: LayoutDashboard },
   { id: 'projects', icon: FolderKanban },
+  { id: 'specs', icon: Palette },
   { id: 'payments', icon: Receipt },
   { id: 'purchases', icon: ShoppingCart },
   { id: 'labor', icon: HardHat },
@@ -85,6 +88,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenInstallModal,
   onTriggerReminderNow,
   workspaceConnected,
+  onUpdateSettings,
 }) => {
   const lang: Lang = settings.lang;
   const clockStr = getEgyptClockString(lang, new Date(nowMs));
@@ -240,6 +244,40 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Globe className="w-3.5 h-3.5 text-sky-300" />
               <span>{lang === 'ar' ? 'EN' : 'عربي'}</span>
+            </button>
+
+            {/* Architectural Theme Palette Switcher */}
+            <button
+              type="button"
+              onClick={() => {
+                const next = settings.themePreset === 'classic_navy' ? 'architectural_crimson' : 'classic_navy';
+                onUpdateSettings?.({ themePreset: next });
+              }}
+              title={
+                settings.themePreset === 'classic_navy'
+                  ? lang === 'ar'
+                    ? 'تفعيل نمط ألوان المعرض المعماري الحديث (مستنبط من الصورة)'
+                    : 'Switch to Image Architectural Theme'
+                  : lang === 'ar'
+                    ? 'تفعيل النمط الكحلي الكلاسيكي'
+                    : 'Switch to Classic Navy Theme'
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 px-2.5 py-1.5 text-xs font-bold text-white transition cursor-pointer"
+            >
+              <div className="flex items-center -space-x-1 rtl:space-x-reverse">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#BA1A24] border border-white inline-block" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B] border border-white inline-block" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#00A3E0] border border-white inline-block" />
+              </div>
+              <span className="hidden xl:inline text-[11px]">
+                {settings.themePreset === 'classic_navy'
+                  ? lang === 'ar'
+                    ? 'كحلي'
+                    : 'Navy'
+                  : lang === 'ar'
+                    ? 'ألوان الصورة'
+                    : 'Photo'}
+              </span>
             </button>
 
             {/* Settings */}

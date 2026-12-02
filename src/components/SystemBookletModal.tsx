@@ -8,6 +8,7 @@ import {
   FileText,
   Layers,
   ListChecks,
+  Lock,
   Printer,
   Rocket,
   ShieldCheck,
@@ -33,34 +34,43 @@ const CHAPTERS: BookletChapter[] = [
   {
     id: 'overview',
     num: '01',
-    titleAr: 'هوية النظام ومعمارية التشغيل',
-    titleEn: 'System Identity & Core Architecture',
-    subtitleAr: 'الهوية الرسمية، العمل بدون إنترنت، وسياسة الفوترة الصافية بدون ضريبة',
-    subtitleEn: 'Official identity, offline-first PWA architecture & zero-tax billing policy',
+    titleAr: 'هوية النظام والثيم المعماري',
+    titleEn: 'System Identity & Architectural Theme',
+    subtitleAr: 'الهوية الرسمية، ثيم ألوان الصورة المعماري، العمل بدون إنترنت، والفوترة الصافية بدون ضريبة',
+    subtitleEn: 'Official identity, photo-extracted theme palette, offline PWA & zero-tax billing policy',
     icon: ShieldCheck,
   },
   {
     id: 'quickstart',
     num: '02',
-    titleAr: 'دليل البدء من الصفر (7 خطوات عملية)',
-    titleEn: 'Zero-Start Quick Workflow (7 Steps)',
-    subtitleAr: 'التسلسل التشغيلي الموصى به بعد تفريغ النظام للبدء بأول مشروع حقيقي',
-    subtitleEn: 'Recommended operational flow after a zero-reset to launch your first real project',
+    titleAr: 'دليل البدء من الصفر (8 خطوات)',
+    titleEn: 'Zero-Start Quick Workflow (8 Steps)',
+    subtitleAr: 'التسلسل التشغيلي الكامل من تأمين النظام حتى أول مشروع ومستخلص معتمد',
+    subtitleEn: 'End-to-end launch flow from securing access to first active project & A4 extract',
     icon: Rocket,
   },
   {
     id: 'modules',
     num: '03',
-    titleAr: 'شرح أقسام النظام الـ 13 بالتفصيل',
-    titleEn: 'Complete Guide to All 13 System Modules',
-    subtitleAr: 'دور كل تبويب، البيانات المربوطة به، والمخرجات الهندسية والمالية',
-    subtitleEn: 'Role, linked ledgers, and engineering/financial outputs for every section',
+    titleAr: 'شرح أقسام النظام الـ 15 بالتفصيل',
+    titleEn: 'Complete Guide to All 15 System Modules',
+    subtitleAr: 'يشمل مكتبة الألوان والتشطيبات والكهرباء، نوتة ملاحظات المشاريع، ولوحة الأمان وقفل الشاشة',
+    subtitleEn: 'Covers Paint/Fabric/Electrical library, Project Notes, and Security & Lock View',
     icon: Layers,
   },
   {
-    id: 'alerts',
+    id: 'security',
     num: '04',
-    titleAr: 'منظومة التنبيهات التلقائية والرقابة المالية',
+    titleAr: 'الأمان وقفل الشاشة وتشفير التخزين',
+    titleEn: 'Security, Auto-Lock & Encrypted Storage',
+    subtitleAr: 'كلمة المرور، القفل التلقائي عند الخمول، تشفير AES-256-GCM، الصلاحيات وسجل الرقابة',
+    subtitleEn: 'System password, inactivity auto-lock, AES-256-GCM localStorage vault & RBAC audit log',
+    icon: Lock,
+  },
+  {
+    id: 'alerts',
+    num: '05',
+    titleAr: 'منظومة التنبيهات التلقائية والرقابة',
     titleEn: 'Automated Alerts & Financial Controls',
     subtitleAr: 'تنبيهات عقود المقاولين والتوريدات، تنبيه المنصرفات كل 6 ساعات، وتفاوت الأسعار',
     subtitleEn: 'Contract/supply expiry alerts, 6-hour expense checks & market price variance alerts',
@@ -68,20 +78,20 @@ const CHAPTERS: BookletChapter[] = [
   },
   {
     id: 'cloud_pwa',
-    num: '05',
-    titleAr: 'الحفظ السحابي وتثبيت التطبيق على الهاتف',
-    titleEn: 'Cloud Sync & Mobile PWA Installation',
-    subtitleAr: 'المزامنة مع Google Drive / Sheets / Gmail والتثبيت على Android و iOS',
-    subtitleEn: 'Google Drive, Google Sheets, Gmail sync, and Android/iOS installation',
+    num: '06',
+    titleAr: 'السحابة والهاتف وبناء GitHub Actions',
+    titleEn: 'Cloud Sync, PWA & GitHub Actions CI',
+    subtitleAr: 'Google Drive / Sheets / Gmail، تثبيت الهاتف، وسير عمل البناء التلقائي CI',
+    subtitleEn: 'Google Drive, Sheets & Gmail sync, Android/iOS PWA & automated GitHub Actions build',
     icon: Cloud,
   },
   {
     id: 'checklist',
-    num: '06',
+    num: '07',
     titleAr: 'روتين التشغيل اليومي والأسبوعي والشهري',
     titleEn: 'Daily, Weekly & Monthly Operating Routine',
-    subtitleAr: 'قائمة فحص قياسية لضمان استمرارية المواقع ودقة التقارير المالية دون انقطاع',
-    subtitleEn: 'Standard site & office checklist for uninterrupted delivery and clean ledgers',
+    subtitleAr: 'قائمة فحص قياسية لضمان أمان البيانات، متابعة المواقع، ودقة التقارير المالية',
+    subtitleEn: 'Standard checklist ensuring data security, site tracking & clean financial ledgers',
     icon: ListChecks,
   },
 ];
@@ -89,66 +99,75 @@ const CHAPTERS: BookletChapter[] = [
 const QUICKSTART_STEPS = [
   {
     step: '01',
-    titleAr: 'إعداد التوقيع والختم الرسمي (اختياري لمرة واحدة)',
-    titleEn: 'Configure Official Signature & Stamp (One-Time)',
+    titleAr: 'تأمين النظام وضبط كلمة المرور والتشفير (من تبويب الأمان وقفل الشاشة)',
+    titleEn: 'Secure Access, System Password & LocalStorage Encryption',
     descAr:
-      'من تبويب «الفواتير والمستخلصات» أو «إعدادات النظام»، ارسم التوقيع المباشر وارفع صورة الختم الرسمي وشعار الشركة لتظهر تلقائياً على كافة الفواتير وسندات القبض والصرف.',
+      'افتح تبويب «الأمان وقفل الشاشة» لتغيير كلمة المرور الافتراضية (Admin#2026) ورمز PIN (2026)، وضبط مهلة القفل التلقائي عند عدم النشاط، وتفعيل تشفير البيانات الحساسة في localStorage بخوارزمية AES-256-GCM.',
     descEn:
-      'In Invoices or System Settings, capture your live signature and upload the official stamp so they automatically appear on A4 invoices and payment/receipt vouchers.',
+      'Open Security & Lock to replace the default password (Admin#2026) and PIN (2026), set the inactivity auto-lock timer, and enable AES-256-GCM encryption for localStorage.',
   },
   {
     step: '02',
-    titleAr: 'تسجيل أول مشروع وتفعيل العداد المباشر بالثانية',
-    titleEn: 'Create Your First Project & Live Execution Timer',
+    titleAr: 'إعداد التوقيع والختم الرسمي وثيم الألوان (مرة واحدة)',
+    titleEn: 'Configure Official Signature, Stamp & Architectural Theme',
     descAr:
-      'افتح تبويب «المشروعات» وأدخل اسم المشروع، اسم العميل، الموقع، الميزانية التقديرية، وتاريخ البداية. يبدأ العداد الزمني بالثانية وحساب مؤشر الأداء الهندسي تلقائياً.',
+      'من الشريط العلوي اختر نمط «ألوان الصورة» المعماري أو النمط الكحلي، ومن تبويب الفواتير أو الإعدادات ارسم التوقيع المباشر وارفع الختم الرسمي وشعار الشركة لتظهر تلقائياً على المستندات والباركود.',
     descEn:
-      'Open Projects and enter project name, client, site location, estimated budget, and start date. The 1-second live counter and engineering KPI evaluation activate immediately.',
+      'Choose the photo-extracted Architectural Crimson theme or Classic Navy from the header, and configure your live signature, official stamp, and logo in Invoices or Settings.',
   },
   {
     step: '03',
-    titleAr: 'استلام الدفعة المقدمة أو مبلغ المشروع (بداية الدورة المحاسبية)',
-    titleEn: 'Receive Opening Advance / Project Funding (Accounting Cycle Step 1)',
+    titleAr: 'تسجيل المشروع وتفعيل العداد المباشر ونوتة الملاحظات الهندسية',
+    titleEn: 'Create Project, Live Timer & Interactive Project Notes',
     descAr:
-      'وفق الدورة المحاسبية المعتمدة، ابدأ من تبويب «استلام الدفعيات» بتسجيل الدفعة المقدمة أو مبلغ المشروع بالكامل مع إرفاق إيصال التحويل الإلزامي لإصدار سند قبض رسمي وباركود QR وتمويل رصيد المشروع قبل بدء الصرف.',
+      'افتح تبويب «المشروعات» وأدخل اسم المشروع، العميل، الموقع، الميزانية، وتاريخ البداية. يبدأ العداد الزمني بالثانية فوراً، مع إمكانية فتح «نوتة ملاحظات المشروع» لتوثيق مهام الموقع والتصميم وطلبات العميل وقوائم الفحص.',
     descEn:
-      'Following the standard accounting cycle, start in Payments by recording the opening advance or full contract amount with mandatory transfer proof to issue an official QR-verified receipt voucher and fund the project balance before spending.',
+      'Open Projects and enter name, client, location, budget, and start date. The 1-second live counter starts immediately, and each project includes a dedicated Project Notes notebook with checklists & priorities.',
   },
   {
     step: '04',
-    titleAr: 'الصرف على المشروع: المشتريات والتجهيز ثم العمالة والمنصرفات (مع التعديل والتصحيح)',
-    titleEn: 'Project Spending: Purchases, Labor & Operational Expenses (With Edit/Correction)',
+    titleAr: 'استلام الدفعة المقدمة أو مبلغ المشروع (بداية الدورة المحاسبية)',
+    titleEn: 'Receive Opening Advance / Project Funding (Accounting Cycle Step 1)',
     descAr:
-      'بعد استلام الدفعة، سجّل المشتريات والتجهيز، ثم تحضير العمالة والورديات، ثم المنصرفات اليومية مع متابعة رصيد الدورة المحاسبية والتنبيه التلقائي عند الحاجة لتمويل إضافي. يمكنك تعديل أو تصحيح أي قيد في أي مرحلة مع توثيق سبب التصحيح.',
+      'ابدأ من تبويب «استلام الدفعيات» بتسجيل الدفعة المقدمة أو مبلغ المشروع بالكامل مع إرفاق إيصال التحويل الإلزامي لإصدار سند قبض رسمي A4 وباركود تحقق QR رقمي وتمويل رصيد المشروع قبل بدء الصرف.',
     descEn:
-      'Once funded, record purchases & mobilization, daily worker attendance/wages, and operational expenses while monitoring live cash-cycle coverage. Every project, payment, purchase, worker, and expense can be edited or corrected anytime with an audit note.',
+      'Start in Payments by recording the opening advance or contract installment with mandatory transfer proof to issue an official QR-verified A4 receipt voucher before project spending.',
   },
   {
     step: '05',
-    titleAr: 'إضافة المقاولين والموردين وتواريخ انتهاء العقود والتوريدات',
-    titleEn: 'Add Contractors & Suppliers with Contract/Supply Deadlines',
+    titleAr: 'الصرف على المشروع: المشتريات والعمالة والمنصرفات (مع دعم التعديل)',
+    titleEn: 'Project Spending: Purchases, Labor & Operational Expenses',
     descAr:
-      'في تبويب «دليل المهندسين»، سجّل المقاولين من الباطن وموردي الخامات مع تحديد تاريخ انتهاء العقد وتاريخ انتهاء التوريد وفترة التنبيه المسبق لتفادي توقف الموقع.',
+      'سجّل المشتريات والتجهيز، ثم تحضير العمالة والورديات والأجور، ثم المنصرفات اليومية مع متابعة تغطية الدورة المحاسبية. يمكن تعديل أو تصحيح أي قيد في أي مرحلة مع تحديث الإجمالي لحظياً.',
     descEn:
-      'In Directory, add subcontractors and material suppliers with contract end dates, supply deadlines, and advance alert windows to prevent work stoppages.',
+      'Record purchases, daily labor attendance/shifts, and operational expenses while tracking cash-cycle coverage. Any record can be edited or corrected anytime.',
   },
   {
     step: '06',
-    titleAr: 'رفع المخططات الهندسية وتسجيل تقارير الموقع (WIR / RFI / NCR)',
-    titleEn: 'Upload Drawings & Log Site Reports (WIR / RFI / NCR)',
+    titleAr: 'مكتبة الألوان والتشطيبات والأقمشة ومواصفات الكهرباء',
+    titleEn: 'Paint Colors, Upholstery Fabrics & Electrical Specs Library',
     descAr:
-      'ارفع اللوحات المعمارية والإنشائية والـ MEP بصيغ PDF أو صور مع حالات الاعتماد، ثم وثّق التقارير اليومية وطلبات استلام الأعمال (WIR) وملاحظات عدم المطابقة (NCR).',
+      'استعن بتبويب «مكتبة الألوان والتشطيبات والكهرباء» لاختيار أكواد الطلاء ودرجاته، وخامات وأكواد الأقمشة والستائر والمفارش، ومواصفات التغذية الكهربائية (1-Phase / 3-Phase، الترددات Hz، والأمبير).',
     descEn:
-      'Upload architectural, structural, and MEP drawings (PDF/images) with approval status, then log daily progress reports, WIR inspections, RFIs, and NCRs.',
+      'Use Finishing & Electrical Specs to browse coded paint swatches & grades, upholstery/curtain/linen fabric specs, and electrical phase/frequency (Hz) & amperage guidelines.',
   },
   {
     step: '07',
-    titleAr: 'إصدار الفاتورة أو المستخلص A4 بدون ضريبة والنسخ السحابي',
-    titleEn: 'Issue Zero-Tax A4 Invoice / Extract & Cloud Backup',
+    titleAr: 'إدارة المقاولين والمخططات الهندسية وتقارير الموقع (WIR / RFI / NCR)',
+    titleEn: 'Contractors, Engineering Drawings & WIR Site Reports',
     descAr:
-      'رحّل البنود من قاعدة بنود البناء أو المشتريات إلى «الفواتير والمستخلصات» واطبع مستند A4 صافي بدون أي قسم ضرائب مع باركود التحقق الرقمي وInstagram وMessenger، ثم احفظ نسخة سحابية على Google Drive أو Sheets.',
+      'تابع عقود المقاولين والموردين وتواريخ التوريد في «دليل المهندسين»، وارفع المخططات الهندسية (PDF/صور) مع حالات الاعتماد، ووثّق تقارير الموقع وطلبات استلام الأعمال (WIR).',
     descEn:
-      'Push items from the BOQ catalog or purchases to Invoices A4, print a clean zero-tax document with digital verification QR and social links, and back up to Google Drive or Google Sheets.',
+      'Track contractor & supplier expiry dates in Directory, upload PDF/image drawings with review status, and log daily site progress and WIR/RFI/NCR reports.',
+  },
+  {
+    step: '08',
+    titleAr: 'إصدار الفاتورة A4 بدون ضريبة والنسخ الاحتياطي السحابي',
+    titleEn: 'Issue Zero-Tax A4 Invoice & Cloud Backup',
+    descAr:
+      'رحّل البنود إلى «الفواتير والمستخلصات» واطبع مستند A4 صافي بدون ضرائب مع باركود التحقق الرقمي وروابط التواصل، ثم صدّر الجداول إلى Google Sheets أو احفظ نسخة كاملة على Google Drive.',
+    descEn:
+      'Push items to Invoices A4, print strictly zero-tax A4 documents with digital QR verification, and back up snapshots to Google Drive or Google Sheets.',
   },
 ];
 
@@ -158,16 +177,24 @@ const MODULES_GUIDE = [
     nameEn: 'Executive Dashboard',
     roleAr: 'مركز القيادة اللحظي للميزانيات والدفعيات والمنصرفات وصافي التدفق المالي.',
     roleEn: 'Real-time command center for budgets, payments, spend, and net cashflow.',
-    featuresAr: 'رسم بياني للصحة المالية (Recharts)، لوحة الجيولوجيا والتربة التفاعلية، عدادات المشروعات الحية، وتنبيهات العقود وأسعار السوق.',
-    featuresEn: 'Financial Health bar chart, interactive Geology/Soil board, live project timers, and contract/price alerts.',
+    featuresAr: 'مسار الدورة المحاسبية بـ 5 مراحل، رسم الصحة المالية (Recharts)، لوحة الجيولوجيا والتربة، عدادات المشروعات الحية، وتنبيهات العقود والأسعار.',
+    featuresEn: '5-stage accounting cycle tracker, Financial Health chart, interactive Geology/Soil board, live timers, and alerts.',
   },
   {
-    nameAr: 'المشروعات والعداد المباشر',
-    nameEn: 'Projects & Live 1s Timer',
-    roleAr: 'إدارة ملفات العملاء والمواقع من أول يوم عمل حتى الاستلام النهائي.',
-    roleEn: 'Manage client projects from day one through final handover.',
-    featuresAr: 'عداد حي بالثانية، نسبة الإنجاز، استهلاك الميزانية، وتقييم الأداء الهندسي (A+ إلى C).',
-    featuresEn: '1-second live execution timer, progress tracking, budget consumption, and KPI grade.',
+    nameAr: 'المشروعات + نوتة الملاحظات',
+    nameEn: 'Projects + Engineering Notes',
+    roleAr: 'إدارة ملفات العملاء والمواقع مع عداد زمني حي ونوتة ملاحظات مستقلة لكل مشروع.',
+    roleEn: 'Manage client projects with live execution timer and per-project interactive notes.',
+    featuresAr: 'عداد حي بالثانية، مؤشر الأداء (A+ إلى C)، ونوتة ملاحظات متكاملة (فئات التصميم/الموقع/العميل/المالية، أولويات، قوائم مهام Checklist وتثبيت).',
+    featuresEn: '1s live timer, KPI grade, and full Project Notes modal (categorized notes, priorities, checklists, pin & print).',
+  },
+  {
+    nameAr: 'مكتبة الألوان والتشطيبات والكهرباء',
+    nameEn: 'Colors, Fabrics & Electrical Library',
+    roleAr: 'مرجع هندسي موحد للدهانات، أقمشة التنجيد والستائر والمفارش، ومواصفات الكهرباء.',
+    roleEn: 'Unified technical library for paints, upholstery/curtain fabrics, and electrical power specs.',
+    featuresAr: 'أكواد ودرجات ألوان الطلاء مع المعاينة ونسخ الكود، أقمشة التنجيد والستائر والمفارش بالخامة، جدول نوع الخط (1-Phase/3-Phase) والترددات Hz، ولوحة ألوان الصورة.',
+    featuresEn: 'Paint swatches & codes, upholstery/curtain/linen textiles, 1-Phase/3-Phase & Hz electrical specs, plus extracted palette switcher.',
   },
   {
     nameAr: 'المخططات الهندسية',
@@ -198,8 +225,8 @@ const MODULES_GUIDE = [
     nameEn: 'Payments & Receipt Vouchers',
     roleAr: 'توثيق كافة المتحصلات المالية من العملاء بدليل تحويل مرفق إلزامياً.',
     roleEn: 'Record all client receipts with mandatory proof-of-payment attachment.',
-    featuresAr: 'إصدار سند قبض رسمي A4 مع التفقيط العربي/الإنجليزي، التوقيع، الختم، وإيصال التحويل.',
-    featuresEn: 'Official A4 receipt voucher with Arabic/English amount-in-words, signature, stamp & slip proof.',
+    featuresAr: 'إصدار سند قبض رسمي A4 مع التفقيط العربي/الإنجليزي، التوقيع، الختم، ورابط التحقق الرقمي QR.',
+    featuresEn: 'Official A4 receipt voucher with Arabic/English amount-in-words, signature, stamp & QR verification.',
   },
   {
     nameAr: 'المشتريات والتوريدات',
@@ -222,8 +249,8 @@ const MODULES_GUIDE = [
     nameEn: 'A4 Invoices & Extracts (Zero Tax)',
     roleAr: 'إصدار فواتير ومستخلصات وعروض أسعار احترافية صافية بدون ضريبة.',
     roleEn: 'Generate professional A4 invoices, certificates, and quotations with strictly zero tax.',
-    featuresAr: 'توقيع مباشر بالقلم/اللمس، رفع الختم الرسمي، باركود Instagram وMessenger، وأرشيف كامل.',
-    featuresEn: 'Live touch/mouse signature pad, official stamp, Instagram & Messenger QR codes & archive.',
+    featuresAr: 'توقيع مباشر بالقلم/اللمس، رفع الختم الرسمي، باركود التحقق الرقمي وInstagram وMessenger، وأرشيف كامل.',
+    featuresEn: 'Live touch/mouse signature pad, official stamp, digital QR + Instagram & Messenger QR codes & archive.',
   },
   {
     nameAr: 'قاعدة بنود البناء ومقارنة السوق',
@@ -256,6 +283,14 @@ const MODULES_GUIDE = [
     roleEn: 'Geotechnical soil/foundation profiles, live site weather & concrete pouring safety index.',
     featuresAr: 'مدمجة تفاعلياً في لوحة التحكم مع لوحة كاملة ومساعد هندسي ذكي لدعم قرارات الموقع.',
     featuresEn: 'Interactive dashboard widget plus full engineering board and AI technical assistant.',
+  },
+  {
+    nameAr: 'الأمان وقفل الشاشة وتشفير التخزين',
+    nameEn: 'Security, Auto-Lock & Vault Encryption',
+    roleAr: 'تأمين النظام بكلمة مرور، قفل الشاشة بعد عدم النشاط، وتشفير بيانات localStorage.',
+    roleEn: 'System password protection, inactivity auto-lock, and AES-256-GCM localStorage encryption.',
+    featuresAr: 'ضبط كلمة مرور وPIN سريع، عداد خمول حي (1–240 د)، قفل عند تبديل التبويب واختصار Ctrl+L، تشفير AES-256-GCM + فاحص التخزين المباشر، صلاحيات المستخدمين وسجل الرقابة.',
+    featuresEn: 'Password & Quick PIN, live idle timer (1–240m), tab-switch & Ctrl+L lock, AES-256-GCM vault + inspector, RBAC users & audit log.',
   },
 ];
 
@@ -337,28 +372,32 @@ export function buildStandaloneBookletHtml(settings: SystemSettings): string {
     <header class="cover">
       <div class="sub">${escapeHtml(settings.brandName)} — ${escapeHtml(settings.brandSubtitle)}</div>
       <h1>${isAr ? 'الكتيب الرسمي لدليل تشغيل النظام الهندسي والمالي' : 'Official Engineering & Financial System Operations Booklet'}</h1>
-      <div class="sub">${isAr ? 'إدارة المشروعات • المخططات • تقارير WIR • المنصرفات • الدفعيات • المشتريات • العمالة • الفواتير بدون ضريبة • تنبيهات العقود' : 'Projects • Drawings • WIR Logs • Expenses • Payments • Purchases • Labor • Zero-Tax A4 Invoices • Contract Alerts'}</div>
+      <div class="sub">${isAr ? 'المشروعات والنوتة • مكتبة الألوان والكهرباء • الدفعيات والمشتريات والعمالة • الفواتير بدون ضريبة • الأمان وتشفير AES-256-GCM' : 'Projects & Notes • Paint/Fabric/Electrical Library • Ledgers • Zero-Tax A4 Invoices • AES-256-GCM Security'}</div>
       <div class="meta">
         Tel/WhatsApp: ${escapeHtml(settings.companyPhone)} | ${escapeHtml(settings.companyEmail)} | IG: ${escapeHtml(settings.companyInstagram)} | ${isAr ? 'تاريخ الإصدار:' : 'Issued:'} ${today}
       </div>
     </header>
     <main class="content">
-      <h2>01. ${isAr ? 'هوية النظام ومبادئ التشغيل' : 'System Identity & Operating Principles'}</h2>
+      <h2>01. ${isAr ? 'هوية النظام والثيم المعماري ومبادئ التشغيل' : 'System Identity, Architectural Theme & Operating Principles'}</h2>
       <div class="grid-2">
         <div class="box">
           <h3>${isAr ? 'تطبيق ويب وهاتف يعمل بدون إنترنت (PWA)' : 'Offline-First Production PWA'}</h3>
           <p>${isAr ? 'يحفظ النظام بياناتك فورياً على جهازك مع إمكانية التثبيت المباشر على هواتف Android وiPhone والعمل بالموقع حتى عند انقطاع الشبكة.' : 'Persists all operations locally with instant Android & iOS installation for seamless offline site use.'}</p>
         </div>
         <div class="box">
+          <h3>${isAr ? 'ثيم الألوان المعماري المستنبط من الصورة' : 'Photo-Extracted Architectural Theme'}</h3>
+          <p>${isAr ? 'يتضمن النظام لوحة ألوان معمارية مستنبطة من الصورة المرجعية (الأحمر القرمزي والفحمي والذهبي والسيان) مع زر تبديل فوري في الشريط العلوي بين نمط «ألوان الصورة» والنمط الكحلي الكلاسيكي.' : 'Includes a photo-extracted architectural palette (Crimson, Charcoal, Sunset Gold & Cyan) toggleable anytime from the top header.'}</p>
+        </div>
+        <div class="box">
           <h3>${isAr ? 'سياسة الفواتير الصافية (بدون ضريبة)' : 'Strict Zero-Tax Billing Policy'}</h3>
-          <p>${isAr ? 'جميع الفواتير والمستخلصات وسندات القبض والصرف تصدر صافية بالجنيه المصري بدون أي خانات أو نسب ضريبية، مرفقة بالتوقيع المباشر والختم الرسمي وباركود التواصل.' : 'All A4 invoices, extracts, and vouchers calculate net totals strictly with zero tax lines, complete with live signature, official stamp, and QR codes.'}</p>
+          <p>${isAr ? 'جميع الفواتير والمستخلصات وسندات القبض والصرف تصدر صافية بالجنيه المصري بدون أي خانات أو نسب ضريبية، مرفقة بالتوقيع المباشر والختم الرسمي وباركود التحقق.' : 'All A4 invoices, extracts, and vouchers calculate net totals strictly with zero tax lines, complete with live signature, official stamp, and verification QR codes.'}</p>
         </div>
       </div>
 
-      <h2>02. ${isAr ? 'دليل البدء من الصفر (7 خطوات عملية)' : 'Zero-Start Quick Workflow (7 Steps)'}</h2>
+      <h2>02. ${isAr ? 'دليل البدء من الصفر (8 خطوات عملية)' : 'Zero-Start Quick Workflow (8 Steps)'}</h2>
       ${stepsHtml}
 
-      <h2>03. ${isAr ? 'شرح أقسام النظام الـ 13 بالتفصيل' : 'Complete Reference of All 13 Modules'}</h2>
+      <h2>03. ${isAr ? 'شرح أقسام النظام الـ 15 بالتفصيل' : 'Complete Reference of All 15 Modules'}</h2>
       <table>
         <thead>
           <tr>
@@ -371,7 +410,19 @@ export function buildStandaloneBookletHtml(settings: SystemSettings): string {
         <tbody>${modulesHtml}</tbody>
       </table>
 
-      <h2>04. ${isAr ? 'منظومة التنبيهات التلقائية والرقابة' : 'Automated Monitoring & Alerts'}</h2>
+      <h2>04. ${isAr ? 'نظام الأمان وقفل الشاشة وتشفير localStorage' : 'System Security, Auto-Lock & localStorage Encryption'}</h2>
+      <div class="grid-2">
+        <div class="box">
+          <h3>${isAr ? 'كلمة مرور النظام والقفل التلقائي عند عدم النشاط' : 'System Password & Inactivity Auto-Lock'}</h3>
+          <p>${isAr ? 'يراقب النظام حركة المؤشر ولوحة المفاتيح واللمس ويعرض عداداً تنازلياً حياً، ويقفل الشاشة تلقائياً بعد المدة المحددة (1 إلى 240 دقيقة) أو فور الانتقال لتبويب آخر أو بالضغط على (Ctrl+L). البيانات المبدئية الافتراضية للمدير العام هي (Admin#2026) ورمز PIN (2026) ويُنصح بتغييرها فور التشغيل.' : 'Tracks user activity with a live idle countdown (1–240m), tab-switch lock, and Ctrl+L shortcut. Default Admin password is (Admin#2026) and PIN (2026); change immediately after setup.'}</p>
+        </div>
+        <div class="box">
+          <h3>${isAr ? 'تشفير البيانات الحساسة في localStorage (AES-256-GCM)' : 'Sensitive Data Encryption (AES-256-GCM)'}</h3>
+          <p>${isAr ? 'عند تفعيل التشفير من تبويب الأمان، يتم تشفير المشروعات والدفعيات والمنصرفات والمشتريات والأجور والفواتير وكلمات المرور بخوارزمية AES-256-GCM واشتقاق مفاتيح PBKDF2-SHA256، وتُطلب كلمة المرور أو رمز PIN لفك التشفير عند إعادة فتح المتصفح.' : 'Encrypts projects, ledgers, payroll, invoices, drawings, and credentials using AES-256-GCM + PBKDF2-SHA256 before writing to localStorage, unlocking via password or PIN on reload.'}</p>
+        </div>
+      </div>
+
+      <h2>05. ${isAr ? 'منظومة التنبيهات التلقائية والرقابة' : 'Automated Monitoring & Alerts'}</h2>
       <ul>
         <li><strong>${isAr ? 'تنبيهات عقود المقاولين والتوريدات:' : 'Contractor & Supply Expiry Alerts:'}</strong> ${isAr ? 'فحص تلقائي يومي لتواريخ انتهاء العقود وأوامر التوريد داخل تبويب دليل المهندسين مع تصنيف (منتهي / حرج ≤7 أيام / قريب الانتهاء) وتجديد بضغطة واحدة (+30 أو +90 يوماً) ومراسلة واتساب فورية.' : 'Daily automated monitoring inside Directory classifying deadlines as Expired, Critical (≤7d), or Upcoming with 1-click +30/+90 day renewal and WhatsApp contact.'}</li>
         <li><strong>${isAr ? 'تنبيه المنصرفات كل 6 ساعات:' : '6-Hour Expense Logging Reminder:'}</strong> ${isAr ? 'عداد تنازلي مستمر مع تنبيه صوتي وإشعار متصفح لضمان تسجيل كافة المنصرفات اليومية أولاً بأول.' : 'Continuous 6-hour countdown with chime & browser alert to keep daily operational spend current.'}</li>
@@ -379,23 +430,23 @@ export function buildStandaloneBookletHtml(settings: SystemSettings): string {
         <li><strong>${isAr ? 'تصفير وتفريغ النظام عند الحاجة:' : 'On-Demand Zero-Reset:'}</strong> ${isAr ? 'من نافذة الإعدادات يمكنك تفريغ جميع المعاملات والعملاء والعمالة والعداد المالي إلى الصفر في أي وقت مع الاحتفاظ بقاعدة بنود البناء وإعدادات الشركة.' : 'Reset all operational ledgers, projects, clients, and labor back to zero anytime from Settings while preserving company branding and the BOQ price catalog.'}</li>
       </ul>
 
-      <h2>05. ${isAr ? 'المزامنة السحابية والتثبيت على الهاتف' : 'Cloud Sync & Mobile Installation'}</h2>
+      <h2>06. ${isAr ? 'المزامنة السحابية وتثبيت الهاتف وبناء GitHub Actions' : 'Cloud Sync, Mobile PWA & GitHub Actions CI'}</h2>
       <div class="grid-2">
         <div class="box">
           <h3>Google Drive • Google Sheets • Gmail</h3>
           <p>${isAr ? 'ارفع نسخة احتياطية JSON كاملة إلى Google Drive واسترجعها بأي جهاز، أو صدّر 6 جداول محاسبية منظمة إلى Google Sheets، أو أرسل النسخة إلى بريدك الإلكتروني عبر Gmail.' : 'Upload/restore complete JSON backups via Google Drive, export 6 structured ledgers to Google Sheets, or email backups via Gmail.'}</p>
         </div>
         <div class="box">
-          <h3>Android Chrome & iOS Safari PWA</h3>
-          <p>${isAr ? 'على Android اضغط زر «تثبيت التطبيق» من الشريط العلوي. على iPhone افتح في Safari ثم اضغط مشاركة (Share) واختر «إضافة إلى الشاشة الرئيسية».' : 'On Android tap "Install App" in the header. On iPhone open in Safari, tap Share, and choose "Add to Home Screen".'}</p>
+          <h3>Android Chrome & iOS Safari PWA + GitHub Actions CI</h3>
+          <p>${isAr ? 'على Android اضغط «تثبيت التطبيق»، وعلى iPhone اختر «إضافة إلى الشاشة الرئيسية». كما يتضمن المستودع سير عمل تلقائي عبر GitHub Actions (.github/workflows/build.yml) لتشغيل فحص TypeScript والاختبارات وبناء المشروع تلقائياً عند كل Push.' : 'Install as PWA on Android or iOS. Repository also includes .github/workflows/build.yml to automatically run lint, unit tests, and production build on every push.'}</p>
         </div>
       </div>
 
-      <h2>06. ${isAr ? 'روتين التشغيل القياسي (يومي / أسبوعي / شهري)' : 'Standard Site Routine (Daily / Weekly / Monthly)'}</h2>
+      <h2>07. ${isAr ? 'روتين التشغيل القياسي (يومي / أسبوعي / شهري)' : 'Standard Site Routine (Daily / Weekly / Monthly)'}</h2>
       <ul>
-        <li><strong>${isAr ? 'يومياً:' : 'Daily:'}</strong> ${isAr ? 'تحضير العمالة والورديات، مراجعة مؤشر أمان الصب والطقس بلوحة التحكم، تسجيل المنصرفات عند تنبيه الـ 6 ساعات، وتوثيق تقارير WIR.' : 'Log worker attendance, check concrete weather safety, record expenses on 6h alerts, and file WIR reports.'}</li>
-        <li><strong>${isAr ? 'أسبوعياً:' : 'Weekly:'}</strong> ${isAr ? 'مراجعة لوحة الصحة المالية والرسوم البيانية للمنصرفات، تسوية المشتريات الآجلة، وفحص تنبيهات عقود المقاولين والتوريدات.' : 'Review Financial Health & Expense charts, settle credit purchases, and inspect contractor/supply expiry alerts.'}</li>
-        <li><strong>${isAr ? 'شهرياً:' : 'Monthly:'}</strong> ${isAr ? 'إصدار المستخلصات A4 المعتمدة، تحديث أسعار قاعدة بنود البناء وفق السوق، وحفظ نسخة احتياطية على Google Drive وGoogle Sheets.' : 'Issue formal A4 certificates, benchmark BOQ database prices, and archive backups on Google Drive & Sheets.'}</li>
+        <li><strong>${isAr ? 'يومياً:' : 'Daily:'}</strong> ${isAr ? 'تحضير العمالة والورديات، مراجعة مؤشر أمان الصب والطقس بلوحة التحكم، تحديث نوتة ملاحظات المشروع، تسجيل المنصرفات عند تنبيه الـ 6 ساعات، وتوثيق تقارير WIR وقفل الشاشة عند مغادرة الجهاز.' : 'Log worker attendance, check concrete weather safety, update Project Notes, record expenses on 6h alerts, file WIR reports & lock screen when away.'}</li>
+        <li><strong>${isAr ? 'أسبوعياً:' : 'Weekly:'}</strong> ${isAr ? 'مراجعة الصحة المالية والرسوم البيانية للمنصرفات، تسوية المشتريات الآجلة، فحص تنبيهات عقود المقاولين، ومراجعة سجل الرقابة والأمان.' : 'Review Financial Health & Expense charts, settle credit purchases, check contractor/supply expiry alerts & review Security Audit Log.'}</li>
+        <li><strong>${isAr ? 'شهرياً:' : 'Monthly:'}</strong> ${isAr ? 'إصدار المستخلصات A4 المعتمدة، تحديث أسعار قاعدة بنود البناء وفق السوق، مراجعة مواصفات الألوان والكهرباء، وحفظ نسخة احتياطية على Google Drive وGoogle Sheets.' : 'Issue formal A4 certificates, benchmark BOQ database prices, review paint/electrical specs & archive backups on Google Drive & Sheets.'}</li>
       </ul>
     </main>
     <footer class="footer">
@@ -476,7 +527,7 @@ export const BookletDocumentContent: React.FC<{
 
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
             {isAr
-              ? 'صُمم هذا النظام خصيصاً لشركة Precise Engineering Co. بإدارة المهندس المعماري لؤي حسين ضرار ليكون منصة تنفيذية ومالية موحدة تجمع بين إدارة المواقع الهندسية، الرقابة المحاسبية الفورية، الفوترة الصافية بدون ضرائب، والعمل الميداني دون الحاجة لاتصال دائم بالإنترنت.'
+              ? 'صُمم هذا النظام خصيصاً لشركة Precise Engineering Co. بإدارة المهندس المعماري لؤي حسين درار ليكون منصة تنفيذية ومالية موحدة تجمع بين إدارة المواقع الهندسية، الرقابة المحاسبية الفورية، الفوترة الصافية بدون ضرائب، والعمل الميداني دون الحاجة لاتصال دائم بالإنترنت.'
               : 'Purpose-built for Precise Engineering Co. led by Arch. Loai Hussien Dirar, unifying site engineering execution, live financial control, zero-tax A4 billing, and offline-first field operation across desktop and mobile.'}
           </p>
 
@@ -503,12 +554,12 @@ export const BookletDocumentContent: React.FC<{
             </div>
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1">
               <div className="font-black text-[#0b2242]">
-                {isAr ? 'ثنائية اللغة وتخصيص الهوية' : 'Bilingual RTL/LTR & Custom Branding'}
+                {isAr ? 'هوية الألوان والثيم المعماري' : 'Photo Theme & Custom Branding'}
               </div>
               <p className="text-slate-600 leading-relaxed">
                 {isAr
-                  ? 'تبديل فوري بين العربية (RTL) والإنجليزية (LTR) مع إمكانية تعديل الشعارات وأسماء جميع الأقسام من الإعدادات.'
-                  : 'Instant Arabic RTL / English LTR switch plus full customization of logos and all section titles.'}
+                  ? 'تبديل فوري بين العربية (RTL) والإنجليزية (LTR)، وتبديل بين ثيم «ألوان الصورة» المعماري والنمط الكحلي الكلاسيكي وتخصيص الشعارات.'
+                  : 'Instant Arabic RTL / English LTR switch, photo-extracted Architectural Crimson vs Classic Navy theme toggle & custom branding.'}
               </p>
             </div>
           </div>
@@ -523,7 +574,7 @@ export const BookletDocumentContent: React.FC<{
               {isAr ? 'الفصل 02' : 'Chapter 02'}
             </div>
             <h3 className="text-base sm:text-lg font-black text-[#0b2242]">
-              {isAr ? 'دليل البدء من الصفر — 7 خطوات عملية للتشغيل' : 'Zero-Start Quick Workflow — 7 Practical Steps'}
+              {isAr ? 'دليل البدء من الصفر — 8 خطوات عملية للتشغيل' : 'Zero-Start Quick Workflow — 8 Practical Steps'}
             </h3>
           </div>
 
@@ -547,7 +598,7 @@ export const BookletDocumentContent: React.FC<{
         </section>
       )}
 
-      {/* Chapter 3: All 13 Modules Explained */}
+      {/* Chapter 3: All 15 Modules Explained */}
       {shouldRender('modules') && (
         <section id="booklet-ch-modules" className="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 booklet-break-before">
           <div className="border-b border-slate-100 pb-3">
@@ -555,7 +606,7 @@ export const BookletDocumentContent: React.FC<{
               {isAr ? 'الفصل 03' : 'Chapter 03'}
             </div>
             <h3 className="text-base sm:text-lg font-black text-[#0b2242]">
-              {isAr ? 'شرح أقسام النظام الـ 13 وطريقة عمل كل قسم' : 'Detailed Reference of All 13 System Modules'}
+              {isAr ? 'شرح أقسام النظام الـ 15 وطريقة عمل كل قسم' : 'Detailed Reference of All 15 System Modules'}
             </h3>
           </div>
 
@@ -594,12 +645,74 @@ export const BookletDocumentContent: React.FC<{
         </section>
       )}
 
-      {/* Chapter 4: Automated Alerts & Financial Controls */}
+      {/* Chapter 4: Security, Auto-Lock & localStorage Encryption */}
+      {shouldRender('security') && (
+        <section id="booklet-ch-security" className="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 booklet-avoid-break">
+          <div className="border-b border-slate-100 pb-3">
+            <div className="text-xs font-extrabold text-[#BA1A24] tabular-nums">
+              {isAr ? 'الفصل 04' : 'Chapter 04'}
+            </div>
+            <h3 className="text-base sm:text-lg font-black text-[#0b2242]">
+              {isAr
+                ? 'لوحة التأمين وقفل الشاشة وتشفير التخزين المحلي (AES-256-GCM)'
+                : 'Security Center, Auto-Lock & localStorage Vault Encryption'}
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3.5 space-y-1.5">
+              <div className="font-black text-[#BA1A24]">
+                {isAr ? '1. ضبط كلمة مرور النظام ورمز PIN السريع' : '1. System Password & Quick PIN Policy'}
+              </div>
+              <p className="text-slate-700 leading-relaxed">
+                {isAr
+                  ? 'يتيح قسم «الأمان وقفل الشاشة» تعيين كلمة مرور قوية للنظام مع مؤشر قوة فوري ورمز PIN سريع (4–6 أرقام). الدخول الافتراضي الأول للمدير هو Admin#2026 ورمز PIN (2026) ويوصى بتغييرهما فور بدء الاستخدام.'
+                  : 'Set a custom master system password with live strength feedback plus an optional 4–6 digit Quick PIN. Initial Admin defaults are Admin#2026 / PIN 2026.'}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 space-y-1.5">
+              <div className="font-black text-amber-900">
+                {isAr ? '2. القفل التلقائي بعد فترة عدم النشاط' : '2. Inactivity Auto-Lock Engine'}
+              </div>
+              <p className="text-slate-700 leading-relaxed">
+                {isAr
+                  ? 'يراقب النظام حركة المؤشر ولوحة المفاتيح واللمس ويعرض عداداً تنازلياً حياً، ويقفل الشاشة تلقائياً عند انتهاء المهلة (1–240 دقيقة)، أو عند الانتقال لتبويب آخر، أو فوراً باختصار Ctrl+L مع تجميد مؤقت عند المحاولات الخاطئة.'
+                  : 'Tracks pointer/keyboard/touch idle time with a live countdown, auto-locks on timeout (1–240 min), on tab switch, or instantly via Ctrl+L with failed-attempt lockout.'}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-1.5">
+              <div className="font-black text-emerald-900">
+                {isAr ? '3. تشفير البيانات الحساسة في localStorage' : '3. AES-256-GCM localStorage Encryption'}
+              </div>
+              <p className="text-slate-700 leading-relaxed">
+                {isAr
+                  ? 'بتفعيل خيار التشفير يتم تحويل المشروعات والدفعيات والمنصرفات والمشتريات والأجور والفواتير والمخططات وكلمات المرور إلى خزنة مشفرة بخوارزمية AES-256-GCM ومفتاح مشتق بـ PBKDF2-SHA256، مع فاحص تخزين مباشر يثبت عدم وجود نصوص صريحة.'
+                  : 'Encrypts projects, ledgers, payroll, invoices, drawings, and credentials into an AES-256-GCM + PBKDF2-SHA256 vault envelope verified by a live localStorage inspector.'}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1.5">
+              <div className="font-black text-[#0b2242]">
+                {isAr ? '4. المستخدمون والصلاحيات وسجل الرقابة (Audit Log)' : '4. RBAC Users & Security Audit Log'}
+              </div>
+              <p className="text-slate-700 leading-relaxed">
+                {isAr
+                  ? 'إدارة حسابات الفريق (مدير النظام، مهندس الموقع، المحاسب المالي) مع صلاحيات مخصصة لكل دور وتبديل الجلسات وتصدير سجل الرقابة الأمني JSON لأحداث الدخول والقفل وتغيير كلمات المرور.'
+                  : 'Manage multi-role accounts (Admin, Site Engineer, Accountant) with granular permissions, quick user switching, and exportable JSON audit logs.'}
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Chapter 5: Automated Alerts & Financial Controls */}
       {shouldRender('alerts') && (
         <section id="booklet-ch-alerts" className="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 booklet-avoid-break">
           <div className="border-b border-slate-100 pb-3">
             <div className="text-xs font-extrabold text-[#1e4e8c] tabular-nums">
-              {isAr ? 'الفصل 04' : 'Chapter 04'}
+              {isAr ? 'الفصل 05' : 'Chapter 05'}
             </div>
             <h3 className="text-base sm:text-lg font-black text-[#0b2242]">
               {isAr ? 'منظومة التنبيهات التلقائية والرقابة المالية' : 'Automated Alerts & Financial Controls'}
@@ -651,15 +764,15 @@ export const BookletDocumentContent: React.FC<{
         </section>
       )}
 
-      {/* Chapter 5: Cloud Sync & Mobile PWA */}
+      {/* Chapter 6: Cloud Sync, Mobile PWA & GitHub Actions */}
       {shouldRender('cloud_pwa') && (
         <section id="booklet-ch-cloud_pwa" className="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 booklet-avoid-break">
           <div className="border-b border-slate-100 pb-3">
             <div className="text-xs font-extrabold text-[#1e4e8c] tabular-nums">
-              {isAr ? 'الفصل 05' : 'Chapter 05'}
+              {isAr ? 'الفصل 06' : 'Chapter 06'}
             </div>
             <h3 className="text-base sm:text-lg font-black text-[#0b2242]">
-              {isAr ? 'المزامنة السحابية وتثبيت تطبيق الهاتف (Android & iOS)' : 'Cloud Sync & Mobile PWA Installation'}
+              {isAr ? 'المزامنة السحابية، تطبيق الهاتف (PWA)، وبناء GitHub Actions' : 'Cloud Sync, Mobile PWA & GitHub Actions CI'}
             </h3>
           </div>
 
@@ -694,7 +807,7 @@ export const BookletDocumentContent: React.FC<{
             <div className="space-y-2">
               <div className="font-black text-[#0b2242] flex items-center gap-1.5">
                 <Smartphone className="w-4 h-4 text-[#1e4e8c]" />
-                <span>{isAr ? 'التثبيت على الهاتف (PWA & APK)' : 'Phone Installation (PWA & APK)'}</span>
+                <span>{isAr ? 'الهاتف (PWA & APK) وتكامل GitHub CI' : 'Phone (PWA & APK) & GitHub CI'}</span>
               </div>
               <ul className="space-y-1.5 text-slate-600 list-disc list-inside leading-relaxed">
                 <li>
@@ -710,10 +823,10 @@ export const BookletDocumentContent: React.FC<{
                     : 'Tap Safari Share then "Add to Home Screen" to install with the gold APP icon.'}
                 </li>
                 <li>
-                  <strong>Capacitor Android APK:</strong>{' '}
+                  <strong>GitHub Actions CI:</strong>{' '}
                   {isAr
-                    ? 'المشروع مهيأ بملفات Capacitor وFirebase Hosting وVercel للنشر السريع وتصدير حزمة APK.'
-                    : 'Pre-configured with Capacitor, Firebase Hosting, and Vercel files for direct APK builds & HTTPS deploy.'}
+                    ? 'ملف (.github/workflows/build.yml) يتحقق تلقائياً عند كل Push من سلامة TypeScript واختبارات الوحدات وبناء الإنتاج Vite، بجانب ملفات Capacitor لإصدار APK.'
+                    : 'Automated (.github/workflows/build.yml) checks TypeScript, unit tests, and Vite build on every push alongside Capacitor Android APK readiness.'}
                 </li>
               </ul>
             </div>
@@ -721,12 +834,12 @@ export const BookletDocumentContent: React.FC<{
         </section>
       )}
 
-      {/* Chapter 6: Daily / Weekly / Monthly Site Routine */}
+      {/* Chapter 7: Daily / Weekly / Monthly Site Routine */}
       {shouldRender('checklist') && (
         <section id="booklet-ch-checklist" className="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 booklet-avoid-break">
           <div className="border-b border-slate-100 pb-3">
             <div className="text-xs font-extrabold text-[#1e4e8c] tabular-nums">
-              {isAr ? 'الفصل 06' : 'Chapter 06'}
+              {isAr ? 'الفصل 07' : 'Chapter 07'}
             </div>
             <h3 className="text-base sm:text-lg font-black text-[#0b2242]">
               {isAr ? 'روتين العمل اليومي والأسبوعي والشهري للمهندس' : 'Engineer Daily, Weekly & Monthly Checklist'}
@@ -743,7 +856,7 @@ export const BookletDocumentContent: React.FC<{
                 </li>
                 <li className="flex items-start gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                  <span>{isAr ? 'فحص حالة الطقس وأمان الصب من لوحة الجيولوجيا.' : 'Check weather & concreting safety board.'}</span>
+                  <span>{isAr ? 'تحديث نوتة ملاحظات المشروع وقوائم المهام الميدانية.' : 'Update Project Notes & site checklists.'}</span>
                 </li>
                 <li className="flex items-start gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
@@ -751,13 +864,13 @@ export const BookletDocumentContent: React.FC<{
                 </li>
                 <li className="flex items-start gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                  <span>{isAr ? 'رفع تقرير الموقع اليومي وطلبات WIR.' : 'Log daily report & WIR inspections.'}</span>
+                  <span>{isAr ? 'رفع تقارير WIR وقفل الشاشة بـ (Ctrl+L) عند المغادرة.' : 'Log WIR reports & lock screen (Ctrl+L) when stepping away.'}</span>
                 </li>
               </ul>
             </div>
 
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
-              <div className="font-black text-[#0b2242]">{isAr ? 'روتين أسبوعي (رقابة)' : 'Weekly Control'}</div>
+              <div className="font-black text-[#0b2242]">{isAr ? 'روتين أسبوعي (رقابة وأمان)' : 'Weekly Control & Audit'}</div>
               <ul className="space-y-1.5 text-slate-600">
                 <li className="flex items-start gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#1e4e8c] shrink-0 mt-0.5" />
@@ -769,7 +882,7 @@ export const BookletDocumentContent: React.FC<{
                 </li>
                 <li className="flex items-start gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#1e4e8c] shrink-0 mt-0.5" />
-                  <span>{isAr ? 'متابعة المشتريات الآجلة وسداد المستحقات وتحديث الإنجاز.' : 'Settle credit purchases & update project progress.'}</span>
+                  <span>{isAr ? 'مراجعة سجل الرقابة والأمان وحالة تشفير التخزين المحلي.' : 'Inspect Security Audit Log & localStorage encryption state.'}</span>
                 </li>
               </ul>
             </div>
@@ -783,7 +896,7 @@ export const BookletDocumentContent: React.FC<{
                 </li>
                 <li className="flex items-start gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                  <span>{isAr ? 'مقارنة أسعار قاعدة البنود بالسوق وتحديث التفاوتات.' : 'Benchmark BOQ prices & apply competitive updates.'}</span>
+                  <span>{isAr ? 'مقارنة أسعار قاعدة البنود بالسوق ومواصفات الألوان والكهرباء.' : 'Benchmark BOQ prices & review finishing/electrical specs.'}</span>
                 </li>
                 <li className="flex items-start gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
@@ -930,7 +1043,7 @@ export const SystemBookletModal: React.FC<SystemBookletModalProps> = ({
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>{isAr ? 'الكتيب الكامل (6 فصول)' : 'Full Booklet (6 Chapters)'}</span>
+            <span>{isAr ? 'الكتيب الكامل (7 فصول)' : 'Full Booklet (7 Chapters)'}</span>
           </button>
           {CHAPTERS.map((ch) => {
             const Icon = ch.icon;

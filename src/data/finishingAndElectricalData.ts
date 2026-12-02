@@ -1070,7 +1070,7 @@ export const SAMPLE_PROJECT_NOTES: ProjectNote[] = [
     priority: 'urgent',
     date: '2026-11-29',
     createdAt: Date.now() - 86400000 * 2,
-    author: 'م. لؤي حسين ضرار',
+    author: 'م. لؤي حسين درار',
     pinned: true,
     colorTag: '#BA1A24',
     checklist: [
@@ -1088,7 +1088,7 @@ export const SAMPLE_PROJECT_NOTES: ProjectNote[] = [
     priority: 'important',
     date: '2026-11-30',
     createdAt: Date.now() - 86400000,
-    author: 'م. لؤي حسين ضرار',
+    author: 'م. لؤي حسين درار',
     pinned: true,
     colorTag: '#0284C7',
     checklist: [

@@ -1,25 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0b2242"/>
-      <stop offset="100%" stop-color="#0e4a61"/>
+    <linearGradient id="steelBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4e8cc2"/>
+      <stop offset="50%" stop-color="#15477a"/>
+      <stop offset="100%" stop-color="#0b2242"/>
     </linearGradient>
-    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f7e29c"/>
-      <stop offset="50%" stop-color="#d8a845"/>
-      <stop offset="100%" stop-color="#b47e1d"/>
+    <linearGradient id="silver" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f1f5f9"/>
+      <stop offset="50%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#64748b"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <circle cx="256" cy="256" r="205" fill="none" stroke="url(#gold)" stroke-width="14"/>
-  <circle cx="256" cy="256" r="182" fill="none" stroke="#f7e29c" stroke-width="3.5" opacity="0.7"/>
-  <g transform="translate(256 218)">
-    <path d="M0-108 C28-64 28-28 0 0 C-28-28 -28-64 0-108Z" fill="url(#gold)"/>
-    <path d="M0 108 C28 64 28 28 0 0 C-28 28 -28 64 0 108Z" fill="url(#gold)"/>
-    <path d="M-108 0 C-64-28 -28-28 0 0 C-28 28 -64 28 -108 0Z" fill="url(#gold)"/>
-    <path d="M108 0 C64-28 28-28 0 0 C28 28 64 28 108 0Z" fill="url(#gold)"/>
-    <polygon points="0,-24 24,0 0,24 -24,0" fill="#fff4c4"/>
+  <rect width="512" height="512" rx="96" fill="#ffffff"/>
+  <rect x="14" y="14" width="484" height="484" rx="86" fill="none" stroke="#e2e8f0" stroke-width="4"/>
+  <g transform="translate(256 256)">
+    <circle r="168" fill="none" stroke="#94a3b8" stroke-width="4" stroke-dasharray="10 10" opacity="0.65"/>
+    <path d="M-24,-155 L24,-155 L30,-122 A128,128 0 0,1 74,-104 L98,-126 L132,-92 L110,-68 A128,128 0 0,1 128,-24 L158,-18 L158,30 L126,36 A128,128 0 0,1 106,80 L126,104 L92,138 L68,116 A128,128 0 0,1 -68,116 L-92,138 L-126,104 L-106,80 A128,128 0 0,1 -126,36 L-158,30 L-158,-18 L-128,-24 A128,128 0 0,1 -110,-68 L-132,-92 L-98,-126 L-74,-104 A128,128 0 0,1 -30,-122 Z" fill="none" stroke="url(#steelBlue)" stroke-width="18" stroke-linejoin="round"/>
+    <path d="M-54,108 L-54,-92 L18,-92 C72,-92 104,-58 104,-14 C104,32 72,62 18,62 L-22,62" fill="none" stroke="url(#steelBlue)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-54,108 C-54,20 -18,-76 34,-90" fill="none" stroke="url(#silver)" stroke-width="16" stroke-linecap="round"/>
   </g>
-  <rect x="134" y="324" width="244" height="72" rx="14" fill="#0b2242" stroke="url(#gold)" stroke-width="6"/>
-  <text x="256" y="375" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="48" letter-spacing="10" fill="#fae299">APP</text>
 </svg>

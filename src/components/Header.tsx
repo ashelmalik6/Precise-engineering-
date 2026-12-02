@@ -13,12 +13,15 @@ import {
   HardHat,
   Layers,
   LayoutDashboard,
+  Lock,
   Mail,
   Palette,
   Phone,
   Receipt,
   Search,
   Settings,
+  Shield,
+  ShieldCheck,
   ShoppingCart,
   Users,
   Wallet,
@@ -26,13 +29,14 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { DEFAULT_COMPANY_LOGO, DEFAULT_TAB_LABELS } from '../data/defaults';
-import type { Lang, SystemSettings, TabId } from '../types';
+import type { Lang, SystemSettings, SystemUser, TabId } from '../types';
 import { formatCountdown, getEgyptClockString } from '../utils/calculations';
 
 interface HeaderProps {
   activeTab: TabId;
   onSelectTab: (tab: TabId) => void;
   settings: SystemSettings;
+  activeUser?: SystemUser;
   nowMs: number;
   isOnline: boolean;
   isStandalone: boolean;
@@ -44,6 +48,8 @@ interface HeaderProps {
   onOpenCloudSync: () => void;
   onOpenInstallModal: () => void;
   onTriggerReminderNow: () => void;
+  onOpenSecurity?: () => void;
+  onLockSystem?: () => void;
   workspaceConnected: boolean;
   onUpdateSettings?: (patch: Partial<SystemSettings>) => void;
 }
@@ -62,6 +68,7 @@ const TAB_ORDER: Array<{ id: TabId; icon: React.ComponentType<{ className?: stri
   { id: 'items', icon: FileSpreadsheet },
   { id: 'contractors', icon: Users },
   { id: 'search', icon: Search },
+  { id: 'security', icon: ShieldCheck },
 ];
 
 export function getTabLabel(tabId: TabId, settings: SystemSettings): string {
@@ -76,6 +83,7 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab,
   onSelectTab,
   settings,
+  activeUser,
   nowMs,
   isOnline,
   isStandalone,
@@ -87,6 +95,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCloudSync,
   onOpenInstallModal,
   onTriggerReminderNow,
+  onOpenSecurity,
+  onLockSystem,
   workspaceConnected,
   onUpdateSettings,
 }) => {
@@ -279,6 +289,57 @@ export const Header: React.FC<HeaderProps> = ({
                     : 'Photo'}
               </span>
             </button>
+
+            {/* Quick Lock System */}
+            {onLockSystem && (
+              <button
+                type="button"
+                onClick={onLockSystem}
+                data-testid="header-lock-system-btn"
+                title={lang === 'ar' ? 'قفل شاشة النظام فوراً (Ctrl+L)' : 'Lock System Now (Ctrl+L)'}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 px-2.5 py-1.5 text-xs font-bold text-rose-100 transition cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5 text-rose-300" />
+                <span className="hidden sm:inline">{lang === 'ar' ? 'قفل' : 'Lock'}</span>
+              </button>
+            )}
+
+            {/* User Badge & Security Center */}
+            {onOpenSecurity && (
+              <button
+                type="button"
+                onClick={onOpenSecurity}
+                data-testid="header-security-btn"
+                title={
+                  lang === 'ar'
+                    ? `لوحة تأمين النظام والمستخدمين (المستخدم: ${activeUser?.displayName || 'المدير العام'})`
+                    : `Security & User Control (${activeUser?.displayName || 'Admin'})`
+                }
+                className="inline-flex items-center gap-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 px-2 py-1 text-xs font-bold text-white transition cursor-pointer"
+              >
+                <div
+                  className="w-6 h-6 rounded-md flex items-center justify-center text-white text-[11px] font-black shrink-0 shadow-xs"
+                  style={{ backgroundColor: activeUser?.avatarColor || '#BA1A24' }}
+                >
+                  {activeUser?.displayName?.slice(0, 2) || 'AD'}
+                </div>
+                <div className="hidden lg:flex flex-col text-right leading-tight min-w-0">
+                  <span className="truncate max-w-[110px] text-[11px] font-bold">
+                    {activeUser?.displayName || (lang === 'ar' ? 'المدير العام' : 'Admin')}
+                  </span>
+                  <span className="text-[9px] text-[#c4cdd5] flex items-center gap-1">
+                    <Shield className="w-2.5 h-2.5 text-emerald-300" />
+                    <span>
+                      {activeUser?.role === 'admin'
+                        ? lang === 'ar' ? 'مدير النظام' : 'Admin'
+                        : activeUser?.role === 'site_engineer'
+                        ? lang === 'ar' ? 'مهندس موقع' : 'Site Eng.'
+                        : lang === 'ar' ? 'محاسب' : 'Accountant'}
+                    </span>
+                  </span>
+                </div>
+              </button>
+            )}
 
             {/* Settings */}
             <button

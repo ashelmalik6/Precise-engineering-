@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Info, XCircle } from 'lucide-react';
 import {
+  createInitialSecurityState,
   createInitialState,
   createZeroResetState,
   DEFAULT_COMPANY_LOGO,
@@ -24,9 +25,13 @@ import type {
   Payment,
   Project,
   Purchase,
+  SecurityAuditLog,
+  SecuritySettings,
+  SecurityState,
   Shift,
   SiteLog,
   SystemSettings,
+  SystemUser,
   TabId,
   VoucherPayload,
   Worker,
@@ -38,6 +43,14 @@ import {
 } from './utils/calculations';
 import { parseVerificationSearch } from './utils/digitalVerify';
 import { playReminderChime, uid, type UploadedFilePayload } from './utils/fileHelpers';
+import {
+  encryptStateToVault,
+  isEncryptedVaultEnvelope,
+  reencryptStateWithDek,
+  unlockVaultWithSecret,
+  type EncryptedVaultEnvelope,
+} from './utils/storageCrypto';
+import { buildAccountGreeting } from './utils/userGreeting';
 import { DashboardView } from './components/DashboardView';
 import { DigitalVerificationView } from './components/DigitalVerificationView';
 import { DrawingsView } from './components/DrawingsView';
@@ -49,6 +62,7 @@ import { Header } from './components/Header';
 import { InvoiceView } from './components/InvoiceView';
 import { ContractorsView, ItemsDbView, MarketSearchView } from './components/ItemsAndContractorsViews';
 import { LaborView } from './components/LaborView';
+import { LockScreen } from './components/LockScreen';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import {
   CloudSyncModal,
@@ -62,6 +76,7 @@ import {
 import { PaymentsView, paymentToVoucher } from './components/PaymentsView';
 import { ProjectsView } from './components/ProjectsView';
 import { PurchasesView } from './components/PurchasesView';
+import { SecurityLockView } from './components/SecurityLockView';
 import { SiteLogsView } from './components/SiteLogsView';
 import { PrintBookletContainer, SystemBookletModal } from './components/SystemBookletModal';
 import { VoucherModal } from './components/VoucherModal';
@@ -69,7 +84,165 @@ import { VoucherModal } from './components/VoucherModal';
 const STORAGE_KEY = 'precise_eng_state_v2';
 const ZERO_RESET_FLAG = 'precise_zero_reset_2026_v1';
 
-function loadPersistedState(): AppState {
+function mergeParsedAppState(parsed: Partial<AppState>, initial: AppState): AppState {
+  const alreadyZeroReset = localStorage.getItem(ZERO_RESET_FLAG) === 'done';
+  const mergedPayments = (parsed.payments || initial.payments).map((p) =>
+    p.id === 'pay_01' && p.receiptData === DEFAULT_COMPANY_LOGO
+      ? {
+          ...p,
+          receiptData: SAMPLE_PAYMENT_RECEIPT_01,
+          receiptName: 'instapay_transfer_IPN884210.svg',
+          receiptType: 'image/svg+xml',
+        }
+      : p
+  );
+  const defaultExpMap = new Map(initial.expenses.map((e) => [e.id, e]));
+  const mergedExpenses = (parsed.expenses || initial.expenses).map((e) => {
+    if (!e.receiptData && defaultExpMap.has(e.id)) {
+      const seed = defaultExpMap.get(e.id)!;
+      return {
+        ...e,
+        receiptData: seed.receiptData,
+        receiptName: seed.receiptName,
+        receiptType: seed.receiptType,
+      };
+    }
+    return e;
+  });
+  const defaultPurMap = new Map(initial.purchases.map((p) => [p.id, p]));
+  const mergedPurchases = (parsed.purchases || initial.purchases).map((p) => {
+    if (!p.receiptData && defaultPurMap.has(p.id)) {
+      const seed = defaultPurMap.get(p.id)!;
+      return {
+        ...p,
+        receiptData: seed.receiptData,
+        receiptName: seed.receiptName,
+        receiptType: seed.receiptType,
+      };
+    }
+    return p;
+  });
+
+  const defaultItemMap = new Map(DEFAULT_ITEMS.map((it) => [it.id, it]));
+  const oldDefaultCategories = new Set([
+    'مسامير وخوابير وإكسسوارات',
+    'سباكة وصحي',
+    'كهرباء',
+    'دهانات وجبس',
+  ]);
+  const parsedItems = Array.isArray(parsed.items) ? parsed.items : initial.items;
+  const upgradedParsedItems = parsedItems.map((it) => {
+    const def = defaultItemMap.get(it.id);
+    if (!def) return it;
+    const shouldUpgradeCategory =
+      oldDefaultCategories.has(it.category) || it.id === 'it008' || it.id === 'it009';
+    return {
+      ...it,
+      category: shouldUpgradeCategory ? def.category : it.category,
+      nameAr: it.id === 'it02' ? def.nameAr : it.nameAr,
+      nameEn: it.id === 'it02' ? def.nameEn : it.nameEn,
+      brand: it.brand || def.brand,
+      updatedAt: it.updatedAt || def.updatedAt,
+      priceSource: it.priceSource || def.priceSource,
+    };
+  });
+  const parsedItemMap = new Map(upgradedParsedItems.map((it) => [it.id, it]));
+  const customUserItems = upgradedParsedItems.filter((it) => !defaultItemMap.has(it.id));
+  const orderedDefaultItems = DEFAULT_ITEMS.map((def) => parsedItemMap.get(def.id) || def);
+  const mergedItems = [...customUserItems, ...orderedDefaultItems];
+
+  const cleanedTabLabels = { ...(parsed.settings?.tabLabels || {}) };
+  if (cleanedTabLabels.items?.ar?.includes('المصر') || cleanedTabLabels.items?.en?.includes('Egypt')) {
+    delete cleanedTabLabels.items;
+  }
+  if (cleanedTabLabels.search?.ar?.includes('المصر') || cleanedTabLabels.search?.en?.includes('Egypt')) {
+    delete cleanedTabLabels.search;
+  }
+
+  const fixDirarSpelling = (val: string): string =>
+    val.replace(/لؤي حسين ضرار/g, 'لؤي حسين درار');
+
+  const mergedProjects = (parsed.projects || initial.projects).map((proj) => {
+    if (!proj.notesList || proj.notesList.length === 0) {
+      return {
+        ...proj,
+        notesList: SAMPLE_PROJECT_NOTES.map((n) => ({ ...n, projectId: proj.id })),
+      };
+    }
+    return {
+      ...proj,
+      notesList: proj.notesList.map((n) =>
+        n.author ? { ...n, author: fixDirarSpelling(n.author) } : n
+      ),
+    };
+  });
+
+  const cleanedSettings: SystemSettings = {
+    ...initial.settings,
+    ...(parsed.settings || {}),
+    themePreset: parsed.settings?.themePreset || 'architectural_crimson',
+    tabLabels: cleanedTabLabels,
+  };
+
+  if (!alreadyZeroReset) {
+    const zeroed = createZeroResetState({
+      settings: cleanedSettings,
+      items: mergedItems,
+      shifts: Array.isArray(parsed.shifts) && parsed.shifts.length > 0 ? parsed.shifts : initial.shifts,
+    });
+    localStorage.setItem(ZERO_RESET_FLAG, 'done');
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(zeroed));
+    return zeroed;
+  }
+
+  const rawUsers =
+    Array.isArray(parsed.security?.users) && parsed.security.users.length > 0
+      ? parsed.security.users
+      : initial.security!.users;
+  const rawAuditLogs =
+    Array.isArray(parsed.security?.auditLogs) && parsed.security.auditLogs.length > 0
+      ? parsed.security.auditLogs
+      : initial.security!.auditLogs;
+
+  const mergedSecurity: SecurityState = {
+    ...initial.security!,
+    ...(parsed.security || {}),
+    users: rawUsers.map((u) => ({
+      ...u,
+      displayName: fixDirarSpelling(u.displayName),
+    })),
+    activeUserId: parsed.security?.activeUserId || initial.security!.activeUserId,
+    securitySettings: {
+      ...initial.security!.securitySettings,
+      ...(parsed.security?.securitySettings || {}),
+    },
+    auditLogs: rawAuditLogs.map((log) => ({
+      ...log,
+      detailsAr: fixDirarSpelling(log.detailsAr),
+    })),
+  };
+
+  return {
+    ...initial,
+    ...parsed,
+    projects: mergedProjects,
+    items: mergedItems,
+    payments: mergedPayments,
+    expenses: mergedExpenses,
+    purchases: mergedPurchases,
+    settings: cleanedSettings,
+    security: mergedSecurity,
+    currentInvoice: {
+      ...initial.currentInvoice,
+      ...(parsed.currentInvoice || {}),
+    },
+  };
+}
+
+function loadInitialStorageBoot(): {
+  initialState: AppState;
+  pendingVault: EncryptedVaultEnvelope | null;
+} {
   const initial = createInitialState();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -79,131 +252,67 @@ function loadPersistedState(): AppState {
         localStorage.setItem(ZERO_RESET_FLAG, 'done');
         localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
       }
-      return initial;
+      return { initialState: initial, pendingVault: null };
     }
-    const parsed = JSON.parse(raw) as Partial<AppState>;
-    const mergedPayments = (parsed.payments || initial.payments).map((p) =>
-      p.id === 'pay_01' && p.receiptData === DEFAULT_COMPANY_LOGO
-        ? {
-            ...p,
-            receiptData: SAMPLE_PAYMENT_RECEIPT_01,
-            receiptName: 'instapay_transfer_IPN884210.svg',
-            receiptType: 'image/svg+xml',
-          }
-        : p
-    );
-    const defaultExpMap = new Map(initial.expenses.map((e) => [e.id, e]));
-    const mergedExpenses = (parsed.expenses || initial.expenses).map((e) => {
-      if (!e.receiptData && defaultExpMap.has(e.id)) {
-        const seed = defaultExpMap.get(e.id)!;
-        return {
-          ...e,
-          receiptData: seed.receiptData,
-          receiptName: seed.receiptName,
-          receiptType: seed.receiptType,
-        };
-      }
-      return e;
-    });
-    const defaultPurMap = new Map(initial.purchases.map((p) => [p.id, p]));
-    const mergedPurchases = (parsed.purchases || initial.purchases).map((p) => {
-      if (!p.receiptData && defaultPurMap.has(p.id)) {
-        const seed = defaultPurMap.get(p.id)!;
-        return {
-          ...p,
-          receiptData: seed.receiptData,
-          receiptName: seed.receiptName,
-          receiptType: seed.receiptType,
-        };
-      }
-      return p;
-    });
-
-    const defaultItemMap = new Map(DEFAULT_ITEMS.map((it) => [it.id, it]));
-    const oldDefaultCategories = new Set([
-      'مسامير وخوابير وإكسسوارات',
-      'سباكة وصحي',
-      'كهرباء',
-      'دهانات وجبس',
-    ]);
-    const parsedItems = Array.isArray(parsed.items) ? parsed.items : initial.items;
-    const upgradedParsedItems = parsedItems.map((it) => {
-      const def = defaultItemMap.get(it.id);
-      if (!def) return it;
-      const shouldUpgradeCategory =
-        oldDefaultCategories.has(it.category) || it.id === 'it008' || it.id === 'it009';
-      return {
-        ...it,
-        category: shouldUpgradeCategory ? def.category : it.category,
-        nameAr: it.id === 'it02' ? def.nameAr : it.nameAr,
-        nameEn: it.id === 'it02' ? def.nameEn : it.nameEn,
-        brand: it.brand || def.brand,
-        updatedAt: it.updatedAt || def.updatedAt,
-        priceSource: it.priceSource || def.priceSource,
+    const parsed = JSON.parse(raw) as unknown;
+    if (isEncryptedVaultEnvelope(parsed)) {
+      const shellUsers: SystemUser[] = parsed.publicMeta.securitySummary.users.map((u) => ({
+        id: u.id,
+        username: u.username,
+        displayName: u.displayName.replace(/لؤي حسين ضرار/g, 'لؤي حسين درار'),
+        role: u.role,
+        avatarColor: u.avatarColor,
+        pinCode: '',
+        isActive: u.isActive,
+        createdAt: parsed.encryptedAt,
+        permissions: {
+          canManageSecurity: u.role === 'admin',
+          canManageFinances: u.role === 'admin' || u.role === 'accountant',
+          canDeleteRecords: u.role === 'admin',
+          canEditSettings: u.role === 'admin',
+          canExportData: true,
+        },
+      }));
+      const shellState: AppState = {
+        ...initial,
+        settings: {
+          ...initial.settings,
+          ...parsed.publicMeta.settings,
+        },
+        security: {
+          ...initial.security!,
+          users: shellUsers.length > 0 ? shellUsers : initial.security!.users,
+          activeUserId: parsed.publicMeta.securitySummary.activeUserId || initial.security!.activeUserId,
+          securitySettings: {
+            ...initial.security!.securitySettings,
+            isLockEnabled: parsed.publicMeta.securitySummary.isLockEnabled,
+            autoLockMinutes: parsed.publicMeta.securitySummary.autoLockMinutes,
+            encryptLocalStorage: true,
+            failedAttemptsLimit: parsed.publicMeta.securitySummary.failedAttemptsLimit,
+            lockoutDurationMinutes: parsed.publicMeta.securitySummary.lockoutDurationMinutes,
+            lastEncryptedAt: parsed.encryptedAt,
+          },
+        },
       };
-    });
-    const parsedItemMap = new Map(upgradedParsedItems.map((it) => [it.id, it]));
-    const customUserItems = upgradedParsedItems.filter((it) => !defaultItemMap.has(it.id));
-    const orderedDefaultItems = DEFAULT_ITEMS.map((def) => parsedItemMap.get(def.id) || def);
-    const mergedItems = [...customUserItems, ...orderedDefaultItems];
-
-    const cleanedTabLabels = { ...(parsed.settings?.tabLabels || {}) };
-    if (cleanedTabLabels.items?.ar?.includes('المصر') || cleanedTabLabels.items?.en?.includes('Egypt')) {
-      delete cleanedTabLabels.items;
+      return { initialState: shellState, pendingVault: parsed };
     }
-    if (cleanedTabLabels.search?.ar?.includes('المصر') || cleanedTabLabels.search?.en?.includes('Egypt')) {
-      delete cleanedTabLabels.search;
-    }
-
-    const mergedProjects = (parsed.projects || initial.projects).map((proj) => {
-      if (!proj.notesList || proj.notesList.length === 0) {
-        return {
-          ...proj,
-          notesList: SAMPLE_PROJECT_NOTES.map((n) => ({ ...n, projectId: proj.id })),
-        };
-      }
-      return proj;
-    });
-
-    const cleanedSettings: SystemSettings = {
-      ...initial.settings,
-      ...(parsed.settings || {}),
-      themePreset: parsed.settings?.themePreset || 'architectural_crimson',
-      tabLabels: cleanedTabLabels,
-    };
-
-    if (!alreadyZeroReset) {
-      const zeroed = createZeroResetState({
-        settings: cleanedSettings,
-        items: mergedItems,
-        shifts: Array.isArray(parsed.shifts) && parsed.shifts.length > 0 ? parsed.shifts : initial.shifts,
-      });
-      localStorage.setItem(ZERO_RESET_FLAG, 'done');
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(zeroed));
-      return zeroed;
-    }
-
     return {
-      ...initial,
-      ...parsed,
-      projects: mergedProjects,
-      items: mergedItems,
-      payments: mergedPayments,
-      expenses: mergedExpenses,
-      purchases: mergedPurchases,
-      settings: cleanedSettings,
-      currentInvoice: {
-        ...initial.currentInvoice,
-        ...(parsed.currentInvoice || {}),
-      },
+      initialState: mergeParsedAppState(parsed as Partial<AppState>, initial),
+      pendingVault: null,
     };
   } catch {
-    return initial;
+    return { initialState: initial, pendingVault: null };
   }
 }
 
 export default function App() {
-  const [state, setState] = useState<AppState>(() => loadPersistedState());
+  const [bootData] = useState(() => loadInitialStorageBoot());
+  const [state, setState] = useState<AppState>(() => bootData.initialState);
+  const [pendingVault, setPendingVault] = useState<EncryptedVaultEnvelope | null>(() => bootData.pendingVault);
+  const dekRef = useRef<CryptoKey | null>(null);
+  const vaultEnvelopeRef = useRef<EncryptedVaultEnvelope | null>(bootData.pendingVault);
+  const lastActivityAtRef = useRef<number>(Date.now());
+
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
   const [verifySearch, setVerifySearch] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.search : ''
@@ -213,6 +322,7 @@ export default function App() {
 
   // Modals & transient UI
   const [showSettings, setShowSettings] = useState(false);
+  const [isSystemLocked, setIsSystemLocked] = useState<boolean>(() => Boolean(bootData.pendingVault));
   const [showCloudSync, setShowCloudSync] = useState(false);
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [showReminderModal, setShowReminderModal] = useState(false);
@@ -229,6 +339,17 @@ export default function App() {
     onConfirm: () => void;
   } | null>(null);
 
+  const securityState: SecurityState = useMemo(() => {
+    return state.security || createInitialSecurityState();
+  }, [state.security]);
+
+  const activeUser: SystemUser = useMemo(() => {
+    return (
+      securityState.users.find((u) => u.id === securityState.activeUserId) ||
+      securityState.users[0]
+    );
+  }, [securityState]);
+
   const { canNativeInstall, isStandalone, isIOS, triggerNativeInstall } = usePWAInstall();
   const { isOnline, swReady } = useOnlineStatus();
 
@@ -242,14 +363,41 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Persist AppState to localStorage
+  // Persist AppState to localStorage (plain JSON or AES-256-GCM encrypted vault)
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Storage quota warning ignored gracefully
+    if (pendingVault !== null) {
+      // Never overwrite an un-unlocked encrypted vault with placeholder shell state
+      return;
     }
-  }, [state]);
+    let cancelled = false;
+    const encryptEnabled = Boolean(state.security?.securitySettings?.encryptLocalStorage);
+
+    if (encryptEnabled && dekRef.current && vaultEnvelopeRef.current) {
+      reencryptStateWithDek(state, dekRef.current, vaultEnvelopeRef.current)
+        .then((nextEnvelope) => {
+          if (cancelled) return;
+          vaultEnvelopeRef.current = nextEnvelope;
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(nextEnvelope));
+          } catch {
+            // Storage quota warning ignored gracefully
+          }
+        })
+        .catch(() => {
+          // Keep previous vault safely untouched on transient crypto failure
+        });
+    } else if (!encryptEnabled) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        // Storage quota warning ignored gracefully
+      }
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [state, pendingVault]);
 
   // Sync HTML dir and lang attributes
   useEffect(() => {
@@ -263,6 +411,402 @@ export default function App() {
     const theme = state.settings.themePreset || 'architectural_crimson';
     document.documentElement.setAttribute('data-theme', theme);
   }, [state.settings.themePreset]);
+
+  // Activity tracking for Inactivity Auto-Lock
+  useEffect(() => {
+    const handleActivity = () => {
+      lastActivityAtRef.current = Date.now();
+    };
+
+    window.addEventListener('mousemove', handleActivity, { passive: true });
+    window.addEventListener('keydown', handleActivity, { passive: true });
+    window.addEventListener('mousedown', handleActivity, { passive: true });
+    window.addEventListener('touchstart', handleActivity, { passive: true });
+    window.addEventListener('scroll', handleActivity, { passive: true });
+
+    return () => {
+      window.removeEventListener('mousemove', handleActivity);
+      window.removeEventListener('keydown', handleActivity);
+      window.removeEventListener('mousedown', handleActivity);
+      window.removeEventListener('touchstart', handleActivity);
+      window.removeEventListener('scroll', handleActivity);
+    };
+  }, []);
+
+  const autoLockEnabled = Boolean(
+    securityState.securitySettings?.isLockEnabled &&
+      (securityState.securitySettings?.autoLockMinutes ?? 0) > 0
+  );
+
+  const idleRemainingSeconds = useMemo(() => {
+    if (!autoLockEnabled) return null;
+    const totalSecs = (securityState.securitySettings?.autoLockMinutes || 0) * 60;
+    const elapsedSecs = Math.max(0, Math.floor((nowMs - lastActivityAtRef.current) / 1000));
+    return Math.max(0, totalSecs - elapsedSecs);
+  }, [autoLockEnabled, nowMs, securityState.securitySettings?.autoLockMinutes]);
+
+  // Trigger screen lock immediately when inactivity threshold expires
+  useEffect(() => {
+    if (isSystemLocked || !autoLockEnabled || idleRemainingSeconds === null) return;
+    if (idleRemainingSeconds <= 0) {
+      setIsSystemLocked(true);
+      const lockLog: SecurityAuditLog = {
+        id: uid('sec_log'),
+        timestamp: Date.now(),
+        action: 'system_locked',
+        userId: activeUser?.id,
+        username: activeUser?.username || 'admin',
+        detailsAr: `قفل الشاشة تلقائياً بعد ${securityState.securitySettings.autoLockMinutes} دقيقة من عدم النشاط`,
+        detailsEn: `Screen auto-locked after ${securityState.securitySettings.autoLockMinutes} min inactivity`,
+        status: 'warning',
+      };
+      setState((prev) => {
+        const curSec = prev.security || createInitialSecurityState();
+        return {
+          ...prev,
+          security: {
+            ...curSec,
+            auditLogs: [lockLog, ...curSec.auditLogs],
+          },
+        };
+      });
+    }
+  }, [
+    idleRemainingSeconds,
+    isSystemLocked,
+    autoLockEnabled,
+    activeUser?.id,
+    activeUser?.username,
+    securityState.securitySettings.autoLockMinutes,
+  ]);
+
+  // Tab switch / visibility resume lock
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (securityState.securitySettings?.requirePinOnResume) {
+          setIsSystemLocked(true);
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [securityState.securitySettings?.requirePinOnResume]);
+
+  // Keyboard shortcut Ctrl+L / Cmd+L to lock system immediately
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'l' || e.key === 'L')) {
+        e.preventDefault();
+        setIsSystemLocked(true);
+        showToast(
+          state.settings.lang === 'ar' ? 'تم قفل شاشة النظام.' : 'System locked.',
+          'info'
+        );
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showToast, state.settings.lang]);
+
+  const handleLockSystemNow = useCallback(() => {
+    setIsSystemLocked(true);
+    const lockLog: SecurityAuditLog = {
+      id: uid('sec_log'),
+      timestamp: Date.now(),
+      action: 'system_locked',
+      userId: activeUser?.id,
+      username: activeUser?.username || 'admin',
+      detailsAr: 'قفل شاشة النظام يدوياً بواسطة المستخدم',
+      detailsEn: 'System locked manually',
+      status: 'info' as unknown as 'success',
+    };
+    setState((prev) => {
+      const curSec = prev.security || createInitialSecurityState();
+      return {
+        ...prev,
+        security: {
+          ...curSec,
+          auditLogs: [{ ...lockLog, status: 'success' }, ...curSec.auditLogs],
+        },
+      };
+    });
+    showToast(
+      state.settings.lang === 'ar' ? 'تم قفل شاشة النظام.' : 'System locked.',
+      'info'
+    );
+  }, [activeUser?.id, activeUser?.username, showToast, state.settings.lang]);
+
+  const handleUnlockSystem = useCallback(
+    (userId: string) => {
+      lastActivityAtRef.current = Date.now();
+      setIsSystemLocked(false);
+      const unlockedUser =
+        securityState.users.find((u) => u.id === userId) || activeUser;
+      if (userId !== securityState.activeUserId) {
+        setState((prev) => ({
+          ...prev,
+          security: {
+            ...(prev.security || createInitialSecurityState()),
+            activeUserId: userId,
+          },
+        }));
+      }
+      const greeting = buildAccountGreeting(
+        unlockedUser,
+        state.settings,
+        state.settings.lang
+      );
+      showToast(
+        state.settings.lang === 'ar'
+          ? `${greeting} — تم فتح الحساب بنجاح`
+          : `${greeting} — Account unlocked`,
+        'success'
+      );
+    },
+    [securityState.activeUserId, securityState.users, activeUser, state.settings, showToast]
+  );
+
+  const handleUnlockVault = useCallback(
+    async (secret: string, selectedUserId: string): Promise<boolean> => {
+      if (!pendingVault) return false;
+      try {
+        const { state: decryptedPayload, dek } = await unlockVaultWithSecret(pendingVault, secret);
+        dekRef.current = dek;
+        vaultEnvelopeRef.current = pendingVault;
+        const baseInitial = createInitialState();
+        const restoredState = mergeParsedAppState(decryptedPayload, baseInitial);
+        const targetSec = restoredState.security || createInitialSecurityState();
+        const resolvedUserId = selectedUserId || targetSec.activeUserId;
+        const finalState: AppState = {
+          ...restoredState,
+          security: {
+            ...targetSec,
+            activeUserId: resolvedUserId,
+          },
+        };
+        const unlockedUser =
+          finalState.security?.users.find((u) => u.id === resolvedUserId) ||
+          finalState.security?.users[0];
+        lastActivityAtRef.current = Date.now();
+        setPendingVault(null);
+        setState(finalState);
+        setIsSystemLocked(false);
+        const greeting = buildAccountGreeting(
+          unlockedUser,
+          finalState.settings,
+          finalState.settings.lang
+        );
+        showToast(
+          finalState.settings.lang === 'ar'
+            ? `${greeting} — تم فك التشفير وفتح الحساب`
+            : `${greeting} — Vault decrypted & unlocked`,
+          'success'
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [pendingVault, showToast]
+  );
+
+  const handleSecurityAuditLog = useCallback(
+    (
+      action: 'system_unlocked' | 'login_failed',
+      userId: string,
+      detailsAr: string,
+      status: 'success' | 'danger'
+    ) => {
+      const newLog: SecurityAuditLog = {
+        id: uid('sec_log'),
+        timestamp: Date.now(),
+        action,
+        userId,
+        username:
+          securityState.users.find((u) => u.id === userId)?.username || 'guest',
+        detailsAr,
+        detailsEn: action === 'system_unlocked' ? 'System unlocked' : 'Login failed',
+        status,
+      };
+
+      setState((prev) => {
+        const curSec = prev.security || createInitialSecurityState();
+        return {
+          ...prev,
+          security: {
+            ...curSec,
+            auditLogs: [newLog, ...curSec.auditLogs],
+          },
+        };
+      });
+    },
+    [securityState.users]
+  );
+
+  const handleUpdateSecurity = useCallback((nextSecurity: SecurityState) => {
+    setState((prev) => ({
+      ...prev,
+      security: nextSecurity,
+    }));
+  }, []);
+
+  const handleApplySystemPassword = useCallback(
+    async (newPassword: string, newPin?: string): Promise<void> => {
+      const effectivePin = newPin || activeUser?.pinCode || securityState.securitySettings.masterPin;
+      const now = Date.now();
+      const updatedUsers = securityState.users.map((u) =>
+        u.id === activeUser?.id || u.role === 'admin'
+          ? {
+              ...u,
+              password: newPassword,
+              ...(newPin ? { pinCode: newPin } : {}),
+            }
+          : u
+      );
+      const pwLog: SecurityAuditLog = {
+        id: uid('sec_log'),
+        timestamp: now,
+        action: 'password_changed',
+        userId: activeUser?.id,
+        username: activeUser?.username || 'admin',
+        detailsAr: newPin
+          ? `تم تحديث كلمة مرور النظام ورمز PIN السريع للمستخدم (${activeUser?.displayName || 'admin'})`
+          : `تم تحديث كلمة مرور النظام للمستخدم (${activeUser?.displayName || 'admin'})`,
+        detailsEn: 'System password updated',
+        status: 'success',
+      };
+      const nextSecurity: SecurityState = {
+        ...securityState,
+        users: updatedUsers,
+        securitySettings: {
+          ...securityState.securitySettings,
+          masterPassword: newPassword,
+          ...(newPin ? { masterPin: newPin } : {}),
+          hasCustomSystemPassword: true,
+          systemPasswordSetAt: now,
+        },
+        auditLogs: [pwLog, ...securityState.auditLogs],
+      };
+
+      const nextState: AppState = {
+        ...state,
+        security: nextSecurity,
+      };
+
+      if (nextSecurity.securitySettings.encryptLocalStorage) {
+        try {
+          const { envelope, dek } = await encryptStateToVault(
+            nextState,
+            newPassword,
+            effectivePin,
+            dekRef.current || undefined
+          );
+          dekRef.current = dek;
+          vaultEnvelopeRef.current = envelope;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(envelope));
+        } catch {
+          // Keep state updated even if crypto fallback occurs
+        }
+      }
+
+      setState(nextState);
+      showToast(
+        state.settings.lang === 'ar'
+          ? 'تم ضبط كلمة مرور النظام وتحديث مفاتيح الحماية بنجاح.'
+          : 'System password updated successfully.',
+        'success'
+      );
+    },
+    [activeUser, securityState, state, showToast]
+  );
+
+  const handleToggleStorageEncryption = useCallback(
+    async (enable: boolean, secretPassword: string): Promise<boolean> => {
+      const validSecret =
+        secretPassword === securityState.securitySettings.masterPassword ||
+        (activeUser?.password && secretPassword === activeUser.password);
+
+      if (!validSecret) {
+        showToast(
+          state.settings.lang === 'ar'
+            ? 'كلمة المرور المدخلة غير صحيحة للتحقق من الصلاحية.'
+            : 'Invalid system password.',
+          'error'
+        );
+        return false;
+      }
+
+      const now = Date.now();
+      const encLog: SecurityAuditLog = {
+        id: uid('sec_log'),
+        timestamp: now,
+        action: enable ? 'encryption_enabled' : 'encryption_disabled',
+        userId: activeUser?.id,
+        username: activeUser?.username || 'admin',
+        detailsAr: enable
+          ? 'تم تفعيل تشفير البيانات الحساسة في localStorage بخوارزمية AES-256-GCM'
+          : 'تم فك التشفير وإعادة التخزين المحلي للوضع القياسي',
+        detailsEn: enable ? 'Enabled AES-256-GCM localStorage encryption' : 'Disabled localStorage encryption',
+        status: enable ? 'success' : 'warning',
+      };
+
+      const nextSecurity: SecurityState = {
+        ...securityState,
+        securitySettings: {
+          ...securityState.securitySettings,
+          encryptLocalStorage: enable,
+          encryptionAlgorithm: 'AES-256-GCM',
+          lastEncryptedAt: enable ? now : securityState.securitySettings.lastEncryptedAt,
+        },
+        auditLogs: [encLog, ...securityState.auditLogs],
+      };
+
+      const nextState: AppState = {
+        ...state,
+        security: nextSecurity,
+      };
+
+      if (enable) {
+        try {
+          const pinSecret = activeUser?.pinCode || securityState.securitySettings.masterPin;
+          const { envelope, dek } = await encryptStateToVault(nextState, secretPassword, pinSecret);
+          dekRef.current = dek;
+          vaultEnvelopeRef.current = envelope;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(envelope));
+          setState(nextState);
+          showToast(
+            state.settings.lang === 'ar'
+              ? 'تم تشفير جميع البيانات الحساسة في localStorage بنجاح (AES-256-GCM).'
+              : 'Sensitive localStorage data encrypted with AES-256-GCM.',
+            'success'
+          );
+          return true;
+        } catch {
+          showToast(
+            state.settings.lang === 'ar'
+              ? 'تعذر تشفير التخزين المحلي في هذا المتصفح.'
+              : 'Failed to encrypt localStorage.',
+            'error'
+          );
+          return false;
+        }
+      } else {
+        dekRef.current = null;
+        vaultEnvelopeRef.current = null;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+        setState(nextState);
+        showToast(
+          state.settings.lang === 'ar'
+            ? 'تم فك تشفير البيانات وإلغاء التشفير في localStorage.'
+            : 'LocalStorage encryption disabled.',
+          'info'
+        );
+        return true;
+      }
+    },
+    [activeUser, securityState, state, showToast]
+  );
 
   // Subscribe to Firebase Google Workspace auth state
   useEffect(() => {
@@ -492,11 +1036,20 @@ export default function App() {
 
   return (
     <>
-      <div id="app-shell" className="min-h-screen flex flex-col">
+      <div id="app-shell" className="relative min-h-screen flex flex-col">
+        {/* Precise Engineering Co. Harmonized System Wallpaper Background */}
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 pointer-events-none z-0 no-print system-wallpaper-layer overflow-hidden"
+        >
+          <div className="absolute inset-0 system-wallpaper-image" />
+        </div>
+
         <Header
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           settings={state.settings}
+          activeUser={activeUser}
           nowMs={nowMs}
           isOnline={isOnline}
           isStandalone={isStandalone}
@@ -504,6 +1057,8 @@ export default function App() {
           badges={badges}
           onToggleLang={handleToggleLang}
           onOpenSettings={() => setShowSettings(true)}
+          onOpenSecurity={() => setActiveTab('security')}
+          onLockSystem={handleLockSystemNow}
           onOpenCloudSync={() => setShowCloudSync(true)}
           onOpenInstallModal={() => setShowInstallModal(true)}
           onOpenBooklet={() => setShowBooklet(true)}
@@ -512,7 +1067,7 @@ export default function App() {
           onUpdateSettings={updateSettings}
         />
 
-        <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-5">
+        <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-5">
           {activeTab === 'dashboard' && (
             <DashboardView
               state={state}
@@ -945,9 +1500,25 @@ export default function App() {
               onBack={() => setActiveTab('dashboard')}
             />
           )}
+
+          {activeTab === 'security' && (
+            <SecurityLockView
+              security={securityState}
+              lang={state.settings.lang}
+              storageKey={STORAGE_KEY}
+              idleRemainingSeconds={idleRemainingSeconds}
+              onUpdateSecurity={handleUpdateSecurity}
+              onLockSystemNow={handleLockSystemNow}
+              onApplySystemPassword={handleApplySystemPassword}
+              onToggleStorageEncryption={handleToggleStorageEncryption}
+              onToast={showToast}
+            />
+          )}
         </main>
 
-        <Footer settings={state.settings} />
+        <div className="relative z-10">
+          <Footer settings={state.settings} />
+        </div>
         <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} settings={state.settings} />
       </div>
 
@@ -1066,6 +1637,23 @@ export default function App() {
         onToast={showToast}
         onClose={() => setShowBooklet(false)}
       />
+
+      {/* Lock Screen Overlay */}
+      {isSystemLocked && (
+        <LockScreen
+          users={securityState.users}
+          activeUserId={securityState.activeUserId}
+          securitySettings={securityState.securitySettings}
+          companyLogo={state.settings.companyLogoData || DEFAULT_COMPANY_LOGO}
+          brandName={state.settings.brandName}
+          brandSubtitle={state.settings.brandSubtitle}
+          lang={state.settings.lang}
+          isVaultEncrypted={Boolean(pendingVault)}
+          onUnlockVault={handleUnlockVault}
+          onUnlock={handleUnlockSystem}
+          onAuditLog={handleSecurityAuditLog}
+        />
+      )}
 
       {/* Toast Notification */}
       {toast && (

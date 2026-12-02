@@ -6,7 +6,11 @@ import type {
   DrawingDiscipline,
   GeologyZoneProfile,
   PurchaseCategory,
+  SecurityAuditLog,
+  SecuritySettings,
+  SecurityState,
   Shift,
+  SystemUser,
   TabId,
 } from '../types';
 import { getEgyptDateISO } from '../utils/calculations';
@@ -120,6 +124,7 @@ export const DEFAULT_TAB_LABELS: Record<TabId, { ar: string; en: string }> = {
   contractors: { ar: 'دليل المهندسين', en: 'Directory' },
   search: { ar: 'أسعار السوق والمصانع', en: 'Market & Factories' },
   geology: { ar: 'الجيولوجيا والمناخ والمساعد', en: 'Geology, Climate & AI' },
+  security: { ar: 'الأمان وقفل الشاشة', en: 'Security & Lock' },
 };
 
 export const DRAWING_DISCIPLINES: Array<{ id: DrawingDiscipline; ar: string; en: string }> = [
@@ -466,6 +471,106 @@ export const GEOLOGY_ZONES: GeologyZoneProfile[] = [
 
 export const DEFAULT_CONTRACTORS: Contractor[] = [];
 
+export const DEFAULT_USERS: SystemUser[] = [
+  {
+    id: 'usr_admin',
+    username: 'admin',
+    displayName: 'م. لؤي حسين درار (المدير العام)',
+    role: 'admin',
+    avatarColor: '#BA1A24',
+    pinCode: '2026',
+    password: 'Admin#2026',
+    isActive: true,
+    email: 'Loai171@gmail.com',
+    phone: '01070317280',
+    createdAt: Date.now(),
+    permissions: {
+      canManageSecurity: true,
+      canManageFinances: true,
+      canDeleteRecords: true,
+      canEditSettings: true,
+      canExportData: true,
+    },
+  },
+  {
+    id: 'usr_site_eng',
+    username: 'ahmed.site',
+    displayName: 'م. أحمد عثمان (مهندس الموقع)',
+    role: 'site_engineer',
+    avatarColor: '#00A3E0',
+    pinCode: '1122',
+    password: 'Site#2026',
+    isActive: true,
+    email: 'ahmed.site@precise-eng.com',
+    phone: '01123456789',
+    createdAt: Date.now(),
+    permissions: {
+      canManageSecurity: false,
+      canManageFinances: false,
+      canDeleteRecords: false,
+      canEditSettings: false,
+      canExportData: true,
+    },
+  },
+  {
+    id: 'usr_accountant',
+    username: 'mahmoud.acc',
+    displayName: 'أ. محمود رشاد (المحاسب المالي)',
+    role: 'accountant',
+    avatarColor: '#52C41A',
+    pinCode: '3344',
+    password: 'Acc#2026',
+    isActive: true,
+    email: 'finance@precise-eng.com',
+    phone: '01098765432',
+    createdAt: Date.now(),
+    permissions: {
+      canManageSecurity: false,
+      canManageFinances: true,
+      canDeleteRecords: false,
+      canEditSettings: false,
+      canExportData: true,
+    },
+  },
+];
+
+export const DEFAULT_SECURITY_SETTINGS: SecuritySettings = {
+  isLockEnabled: true,
+  autoLockMinutes: 15,
+  masterPin: '2026',
+  masterPassword: 'Admin#2026',
+  requirePinOnResume: false,
+  failedAttemptsLimit: 5,
+  lockoutDurationMinutes: 5,
+  encryptLocalStorage: false,
+  encryptionAlgorithm: 'AES-256-GCM',
+  lastEncryptedAt: null,
+  systemPasswordSetAt: null,
+  hasCustomSystemPassword: false,
+};
+
+export const DEFAULT_SECURITY_AUDIT_LOGS: SecurityAuditLog[] = [
+  {
+    id: 'sec_log_init',
+    timestamp: Date.now(),
+    action: 'security_settings_updated',
+    userId: 'usr_admin',
+    username: 'admin',
+    detailsAr: 'تهيئة نظام الأمان وتأمين الحسابات وكلمات المرور للمستخدمين',
+    detailsEn: 'Initialized security control, users, and PIN policy',
+    status: 'success',
+  },
+];
+
+export function createInitialSecurityState(): SecurityState {
+  return {
+    users: DEFAULT_USERS,
+    activeUserId: 'usr_admin',
+    securitySettings: { ...DEFAULT_SECURITY_SETTINGS },
+    auditLogs: [...DEFAULT_SECURITY_AUDIT_LOGS],
+  };
+}
+
 export function createInitialState(): AppState {
   const now = Date.now();
   const today = getEgyptDateISO(new Date(now));
@@ -498,6 +603,7 @@ export function createInitialState(): AppState {
     },
     items: DEFAULT_ITEMS,
     contractors: DEFAULT_CONTRACTORS,
+    security: createInitialSecurityState(),
     settings: {
       lang: 'ar',
       brandName: 'Precise Engineering Co.',

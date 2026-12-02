@@ -14,7 +14,8 @@ export type TabId =
   | 'items'
   | 'contractors'
   | 'search'
-  | 'geology';
+  | 'geology'
+  | 'security';
 
 export type ProjectNoteCategory =
   | 'site'
@@ -482,6 +483,82 @@ export interface ElectricalSpecData {
   cableGuides: CableSpecGuide[];
 }
 
+// System Security, Users, Roles & Lock Screen Types
+export type UserRole = 'admin' | 'site_engineer' | 'accountant' | 'supervisor';
+
+export interface UserPermissions {
+  canManageSecurity: boolean;
+  canManageFinances: boolean;
+  canDeleteRecords: boolean;
+  canEditSettings: boolean;
+  canExportData: boolean;
+}
+
+export interface SystemUser {
+  id: string;
+  username: string;
+  displayName: string;
+  role: UserRole;
+  avatarColor: string;
+  pinCode: string;
+  password?: string;
+  isActive: boolean;
+  email?: string;
+  phone?: string;
+  lastLoginAt?: number;
+  createdAt: number;
+  permissions: UserPermissions;
+}
+
+export interface SecuritySettings {
+  isLockEnabled: boolean;
+  autoLockMinutes: number;
+  masterPin: string;
+  masterPassword: string;
+  requirePinOnResume: boolean;
+  failedAttemptsLimit: number;
+  lockoutDurationMinutes: number;
+  encryptLocalStorage: boolean;
+  encryptionAlgorithm?: 'AES-256-GCM';
+  lastEncryptedAt?: number | null;
+  systemPasswordSetAt?: number | null;
+  hasCustomSystemPassword?: boolean;
+}
+
+export type SecurityAuditAction =
+  | 'login_success'
+  | 'login_failed'
+  | 'system_locked'
+  | 'system_unlocked'
+  | 'password_changed'
+  | 'pin_changed'
+  | 'user_created'
+  | 'user_updated'
+  | 'user_deleted'
+  | 'security_settings_updated'
+  | 'user_switched'
+  | 'encryption_enabled'
+  | 'encryption_disabled'
+  | 'encryption_rekeyed';
+
+export interface SecurityAuditLog {
+  id: string;
+  timestamp: number;
+  action: SecurityAuditAction;
+  userId?: string;
+  username: string;
+  detailsAr: string;
+  detailsEn: string;
+  status: 'success' | 'warning' | 'danger';
+}
+
+export interface SecurityState {
+  users: SystemUser[];
+  activeUserId: string;
+  securitySettings: SecuritySettings;
+  auditLogs: SecurityAuditLog[];
+}
+
 export interface AppState {
   projects: Project[];
   drawings: Drawing[];
@@ -497,6 +574,7 @@ export interface AppState {
   items: ConstructionItem[];
   contractors: Contractor[];
   settings: SystemSettings;
+  security?: SecurityState;
 }
 
 export interface ProjectPerformance {

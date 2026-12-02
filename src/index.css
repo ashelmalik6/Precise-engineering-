@@ -38,21 +38,52 @@
   }
 }
 
-/* Default / Architectural Gallery Theme (Extracted directly from user's uploaded photo) */
+/* Default / Architectural Gallery Theme (Harmonized with Precise logo steel-blue/silver + photo crimson/amber) */
 html[data-theme="architectural_crimson"],
 html:not([data-theme="classic_navy"]) {
-  --bg-canvas: #f5f6f9;
+  --bg-canvas: #eef2f7;
+  --wallpaper-wash:
+    radial-gradient(circle at 12% 14%, rgba(186, 26, 36, 0.085), transparent 46%),
+    radial-gradient(circle at 88% 18%, rgba(30, 78, 140, 0.095), transparent 48%),
+    radial-gradient(circle at 82% 86%, rgba(245, 158, 11, 0.08), transparent 45%),
+    radial-gradient(circle at 18% 84%, rgba(0, 163, 224, 0.075), transparent 46%),
+    linear-gradient(160deg, #f4f6fa 0%, #eaf0f7 52%, #eef2f8 100%);
+}
+
+html[data-theme="classic_navy"] {
+  --bg-canvas: #ebf1f8;
+  --wallpaper-wash:
+    radial-gradient(circle at 16% 14%, rgba(11, 34, 66, 0.095), transparent 48%),
+    radial-gradient(circle at 85% 20%, rgba(30, 78, 140, 0.11), transparent 50%),
+    radial-gradient(circle at 50% 88%, rgba(14, 165, 233, 0.085), transparent 48%),
+    linear-gradient(160deg, #f2f6fb 0%, #e7eff8 52%, #edf3fa 100%);
+}
+
+.system-wallpaper-layer {
+  background: var(--wallpaper-wash);
+}
+
+.system-wallpaper-image {
+  background-image: url('/assets/aistudio/Gemini_Generated_Image_a2a81pa2a81pa2a8_5586d97c.jpg');
+  background-position: center center;
+  background-repeat: no-repeat;
+  background-size: min(76vw, 760px) auto;
+  mix-blend-mode: multiply;
+  opacity: 0.13;
+  -webkit-mask-image: radial-gradient(ellipse 84% 72% at center, black 52%, transparent 98%);
+  mask-image: radial-gradient(ellipse 84% 72% at center, black 52%, transparent 98%);
 }
 
 .blueprint-bg {
-  background-color: #16181C;
+  background-color: #141923;
   background-image:
-    linear-gradient(rgba(245, 158, 11, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(245, 158, 11, 0.05) 1px, transparent 1px),
+    linear-gradient(rgba(196, 205, 213, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(196, 205, 213, 0.055) 1px, transparent 1px),
     radial-gradient(circle at 14% 16%, rgba(186, 26, 36, 0.42), transparent 52%),
-    radial-gradient(circle at 86% 84%, rgba(245, 158, 11, 0.22), transparent 48%),
-    radial-gradient(circle at 50% 10%, rgba(0, 163, 224, 0.12), transparent 40%);
-  background-size: 26px 26px, 26px 26px, 100% 100%, 100% 100%, 100% 100%;
+    radial-gradient(circle at 86% 20%, rgba(30, 78, 140, 0.36), transparent 52%),
+    radial-gradient(circle at 84% 84%, rgba(245, 158, 11, 0.18), transparent 48%),
+    radial-gradient(circle at 48% 10%, rgba(0, 163, 224, 0.14), transparent 42%);
+  background-size: 26px 26px, 26px 26px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
 }
 
 html[data-theme="classic_navy"] .blueprint-bg {
@@ -60,8 +91,8 @@ html[data-theme="classic_navy"] .blueprint-bg {
   background-image:
     linear-gradient(rgba(196, 205, 213, 0.06) 1px, transparent 1px),
     linear-gradient(90deg, rgba(196, 205, 213, 0.06) 1px, transparent 1px),
-    radial-gradient(circle at 18% 12%, rgba(43, 107, 176, 0.34), transparent 54%),
-    radial-gradient(circle at 86% 88%, rgba(14, 165, 233, 0.16), transparent 48%);
+    radial-gradient(circle at 18% 12%, rgba(43, 107, 176, 0.38), transparent 54%),
+    radial-gradient(circle at 86% 88%, rgba(14, 165, 233, 0.18), transparent 48%);
   background-size: 26px 26px, 26px 26px, 100% 100%, 100% 100%;
 }
 
@@ -110,6 +141,16 @@ html[data-theme="classic_navy"] .blueprint-bg {
 
 .safe-pb {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+.animate-shake {
+  animation: shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
 .safe-pt {

@@ -55,6 +55,7 @@ import {
   purchaseTotal,
 } from '../utils/calculations';
 import { AccountingCycleBar } from './AccountingCycleBar';
+import { buildAccountGreeting } from '../utils/userGreeting';
 
 interface DashboardViewProps {
   state: AppState;
@@ -133,9 +134,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const laborPct = totals.totalSpent > 0 ? Math.round((totals.labor / totals.totalSpent) * 100) : 0;
   const expensePct = totals.totalSpent > 0 ? Math.max(0, 100 - purchasePct - laborPct) : 0;
 
-  const greetingText = isAr
-    ? settings.greetingAr?.trim() || 'مرحباً لؤي'
-    : settings.greetingEn?.trim() || 'Welcome Loai';
+  const activeUser = useMemo(() => {
+    const users = state.security?.users || [];
+    return users.find((u) => u.id === state.security?.activeUserId) || users[0] || null;
+  }, [state.security]);
+
+  const greetingText = buildAccountGreeting(activeUser, settings, lang);
 
   const [geoZoneId, setGeoZoneId] = useState<string>(GEOLOGY_ZONES[0].id);
   const [geoClimate, setGeoClimate] = useState<ClimateTelemetry | null>(null);
@@ -230,12 +234,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <p dir="ltr" className="text-xs font-bold uppercase tracking-wider text-sky-300 inline-block">
               {settings.brandName} — {settings.brandSubtitle}
             </p>
-            <h2
-              className="text-2xl sm:text-3xl font-black mt-1 tracking-tight text-white"
-              data-testid="dashboard-greeting"
-            >
-              {greetingText}
-            </h2>
+            <div className="flex flex-wrap items-center gap-2.5 mt-1">
+              <h2
+                className="text-2xl sm:text-3xl font-black tracking-tight text-white"
+                data-testid="dashboard-greeting"
+              >
+                {greetingText}
+              </h2>
+              {activeUser && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 border border-white/15 px-2.5 py-1 text-[11px] font-bold text-sky-100">
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: activeUser.avatarColor || '#00A3E0' }}
+                  />
+                  <span>{activeUser.displayName}</span>
+                </span>
+              )}
+            </div>
             <p className="text-xs sm:text-sm text-[#c4cdd5] mt-1">
               {isAr
                 ? `متابعة حية لـ ${activeProjects.length} مشروع نشط • إجمالي أيام العمل بالمواقع ${totals.manDays} يوم عمل (Man-Days)`

@@ -132,7 +132,7 @@ export const ProjectNotesModal: React.FC<ProjectNotesModalProps> = ({
   const [category, setCategory] = useState<ProjectNoteCategory>('site');
   const [priority, setPriority] = useState<ProjectNotePriority>('normal');
   const [date, setDate] = useState(getEgyptDateISO());
-  const [author, setAuthor] = useState('م. لؤي حسين ضرار');
+  const [author, setAuthor] = useState('م. لؤي حسين درار');
   const [pinned, setPinned] = useState(false);
   const [checklistItems, setChecklistItems] = useState<Array<{ id: string; text: string; done: boolean }>>([]);
   const [newChecklistText, setNewChecklistText] = useState('');
@@ -176,7 +176,7 @@ export const ProjectNotesModal: React.FC<ProjectNotesModalProps> = ({
     setCategory('site');
     setPriority('normal');
     setDate(getEgyptDateISO());
-    setAuthor('م. لؤي حسين ضرار');
+    setAuthor('م. لؤي حسين درار');
     setPinned(false);
     setChecklistItems([]);
     setNewChecklistText('');
@@ -191,7 +191,7 @@ export const ProjectNotesModal: React.FC<ProjectNotesModalProps> = ({
     setCategory(note.category);
     setPriority(note.priority);
     setDate(note.date || getEgyptDateISO());
-    setAuthor(note.author || 'م. لؤي حسين ضرار');
+    setAuthor(note.author || 'م. لؤي حسين درار');
     setPinned(Boolean(note.pinned));
     setChecklistItems(note.checklist || []);
     setNewChecklistText('');

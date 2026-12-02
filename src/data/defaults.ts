@@ -14,6 +14,7 @@ import type {
   TabId,
 } from '../types';
 import { getEgyptDateISO } from '../utils/calculations';
+import { DEFAULT_WOOD_TIMBER_ITEMS } from './woodworkAndFurnitureData';
 
 export const DEFAULT_COMPANY_LOGO = '/assets/aistudio/1795220973414_8e137219.jpg';
 
@@ -113,6 +114,7 @@ export const DEFAULT_TAB_LABELS: Record<TabId, { ar: string; en: string }> = {
   dashboard: { ar: 'لوحة التحكم', en: 'Dashboard' },
   projects: { ar: 'المشروعات', en: 'Projects' },
   specs: { ar: 'مكتبة الألوان والتشطيبات والكهرباء', en: 'Finishing & Electrical Specs' },
+  woodwork: { ar: 'النجارة والأخشاب والأثاث', en: 'Carpentry, Timber & Furniture' },
   drawings: { ar: 'المخططات الهندسية', en: 'Drawings' },
   site: { ar: 'تقارير الموقع WIR', en: 'Site & WIR' },
   expenses: { ar: 'المنصرفات', en: 'Expenses' },
@@ -603,6 +605,7 @@ export function createInitialState(): AppState {
     },
     items: DEFAULT_ITEMS,
     contractors: DEFAULT_CONTRACTORS,
+    woodItems: DEFAULT_WOOD_TIMBER_ITEMS,
     security: createInitialSecurityState(),
     settings: {
       lang: 'ar',
@@ -634,6 +637,7 @@ export function createInitialState(): AppState {
 }
 
 export * from './finishingAndElectricalData';
+export * from './woodworkAndFurnitureData';
 
 /**
  * Reset every operational transaction, client/project, financial ledger,

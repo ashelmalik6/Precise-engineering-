@@ -699,12 +699,12 @@ export const SecurityLockView: React.FC<SecurityLockViewProps> = ({
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-slate-900">
-                    {isAr ? 'قفل الشاشة التلقائي بعد فترة عدم النشاط' : 'Inactivity Auto-Lock Mechanism'}
+                    {isAr ? 'قفل الشاشة الإلزامي عند الفتح وبعد عدم النشاط' : 'Mandatory Launch Lock & Inactivity Auto-Lock'}
                   </h3>
                   <p className="text-xs text-slate-500">
                     {isAr
-                      ? 'يراقب حركة المؤشر ولوحة المفاتيح واللمس ويقفل الشاشة تلقائياً عند التوقف.'
-                      : 'Monitors mouse, keyboard, and touch activity and locks screen after idle timeout.'}
+                      ? 'يفرض شاشة التأمين (كلمة مرور أو PIN) كأول شاشة عند فتح الرابط دائماً، ويقفل الجلسة تلقائياً عند التوقف.'
+                      : 'Always requires Password/PIN upon opening the link and auto-locks after inactivity.'}
                   </p>
                 </div>
               </div>

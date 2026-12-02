@@ -4,6 +4,7 @@ export type TabId =
   | 'dashboard'
   | 'projects'
   | 'specs'
+  | 'woodwork'
   | 'drawings'
   | 'site'
   | 'expenses'
@@ -559,6 +560,67 @@ export interface SecurityState {
   auditLogs: SecurityAuditLog[];
 }
 
+// Carpentry, Timber, Engineered Boards & Office/Home Furniture Types
+export type WoodCategory =
+  | 'engineered_boards'
+  | 'natural_timber'
+  | 'office_furniture'
+  | 'home_furniture';
+
+export type WoodQualityTier = 'premium' | 'high' | 'economy';
+export type WoodPriceTier = 'best_value' | 'competitive' | 'luxury';
+
+export interface WoodAgentCompany {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+  agencyBrandAr: string;
+  agencyBrandEn: string;
+  specialtyAr: string;
+  specialtyEn: string;
+  qualityRank: string;
+  priceRank: string;
+  cityAr: string;
+  addressAr: string;
+  phone: string;
+  website?: string;
+  strengthsAr: string[];
+  isTopQuality?: boolean;
+  isLowestPrice?: boolean;
+}
+
+export interface WoodTimberItem {
+  id: string;
+  category: WoodCategory;
+  woodTypeAr: string;
+  woodTypeEn: string;
+  code: string;
+  originAr: string;
+  originEn: string;
+  dimensionsAr: string;
+  thicknessMm: number;
+  densityKgM3?: number;
+  moistureResistant?: boolean;
+  swatchHex: string;
+  grainHex: string;
+  agentId: string;
+  agentNameAr: string;
+  agentNameEn: string;
+  agentAddressAr: string;
+  agentPhone: string;
+  agentWebsite?: string;
+  qualityTier: WoodQualityTier;
+  priceTier: WoodPriceTier;
+  priceMinEgp: number;
+  priceMaxEgp: number;
+  unitAr: string;
+  unitEn: string;
+  applicationsAr: string;
+  technicalNotesAr: string;
+  isCustom?: boolean;
+  createdAt?: number;
+}
+
 export interface AppState {
   projects: Project[];
   drawings: Drawing[];
@@ -573,6 +635,7 @@ export interface AppState {
   currentInvoice: InvoiceDoc;
   items: ConstructionItem[];
   contractors: Contractor[];
+  woodItems?: WoodTimberItem[];
   settings: SystemSettings;
   security?: SecurityState;
 }

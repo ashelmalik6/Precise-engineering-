@@ -14,6 +14,7 @@ import {
   Droplets,
   FileText,
   FolderKanban,
+  Hammer,
   HardHat,
   Layers,
   Loader2,
@@ -291,6 +292,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             >
               <Palette className="w-4 h-4 text-amber-300" />
               <span>{isAr ? 'مكتبة الألوان والتشطيبات والكهرباء' : 'Colors & Electrical'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('woodwork')}
+              data-testid="dashboard-woodwork-btn"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white px-3.5 py-2 text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer"
+            >
+              <Hammer className="w-4 h-4 text-amber-200" />
+              <span>{isAr ? 'النجارة والأخشاب والأثاث' : 'Timber & Furniture'}</span>
             </button>
             <button
               type="button"

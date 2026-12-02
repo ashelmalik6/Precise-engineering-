@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_SECURITY_SETTINGS,
   DEFAULT_USERS,
+  DEFAULT_WOOD_AGENTS,
+  DEFAULT_WOOD_TIMBER_ITEMS,
   createInitialSecurityState,
   createInitialState,
 } from '../data/defaults';
@@ -163,6 +165,20 @@ test('extractUserFirstName & buildAccountGreeting personalize welcome message pe
   assert.equal(
     extractUserFirstName({ displayName: 'م. عبد الرحمن خالد', username: 'abdo' }),
     'عبد الرحمن'
+  );
+});
+
+test('woodwork catalog includes verified Egyptian agents, codes, pricing & startup lock is enabled', () => {
+  assert.equal(DEFAULT_SECURITY_SETTINGS.isLockEnabled, true);
+  assert.ok(DEFAULT_WOOD_AGENTS.length >= 8);
+  assert.ok(DEFAULT_WOOD_TIMBER_ITEMS.length >= 16);
+  const hasTopQuality = DEFAULT_WOOD_TIMBER_ITEMS.some((w) => w.qualityTier === 'premium');
+  const hasBestPrice = DEFAULT_WOOD_TIMBER_ITEMS.some((w) => w.priceTier === 'best_value');
+  assert.equal(hasTopQuality, true);
+  assert.equal(hasBestPrice, true);
+  assert.equal(
+    DEFAULT_WOOD_TIMBER_ITEMS.every((w) => w.code.length > 0 && w.agentNameAr.length > 0 && w.priceMaxEgp >= w.priceMinEgp),
+    true
   );
 });
 

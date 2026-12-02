@@ -6,6 +6,7 @@ import {
   createZeroResetState,
   DEFAULT_COMPANY_LOGO,
   DEFAULT_ITEMS,
+  DEFAULT_WOOD_TIMBER_ITEMS,
   SAMPLE_PAYMENT_RECEIPT_01,
   SAMPLE_PROJECT_NOTES,
   SIX_HOURS_MS,
@@ -34,6 +35,7 @@ import type {
   SystemUser,
   TabId,
   VoucherPayload,
+  WoodTimberItem,
   Worker,
 } from './types';
 import {
@@ -80,6 +82,7 @@ import { SecurityLockView } from './components/SecurityLockView';
 import { SiteLogsView } from './components/SiteLogsView';
 import { PrintBookletContainer, SystemBookletModal } from './components/SystemBookletModal';
 import { VoucherModal } from './components/VoucherModal';
+import { WoodworkAndFurnitureView } from './components/WoodworkAndFurnitureView';
 
 const STORAGE_KEY = 'precise_eng_state_v2';
 const ZERO_RESET_FLAG = 'precise_zero_reset_2026_v1';
@@ -222,11 +225,21 @@ function mergeParsedAppState(parsed: Partial<AppState>, initial: AppState): AppS
     })),
   };
 
+  const defaultWoodMap = new Map(DEFAULT_WOOD_TIMBER_ITEMS.map((w) => [w.id, w]));
+  const parsedWood = Array.isArray(parsed.woodItems) ? parsed.woodItems : [];
+  const customWood = parsedWood.filter((w) => !defaultWoodMap.has(w.id));
+  const parsedWoodMap = new Map(parsedWood.map((w) => [w.id, w]));
+  const mergedWoodItems = [
+    ...customWood,
+    ...DEFAULT_WOOD_TIMBER_ITEMS.map((def) => parsedWoodMap.get(def.id) || def),
+  ];
+
   return {
     ...initial,
     ...parsed,
     projects: mergedProjects,
     items: mergedItems,
+    woodItems: mergedWoodItems,
     payments: mergedPayments,
     expenses: mergedExpenses,
     purchases: mergedPurchases,
@@ -320,9 +333,9 @@ export default function App() {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [workspaceUser, setWorkspaceUser] = useState<WorkspaceUser | null>(null);
 
-  // Modals & transient UI
+  // Modals & transient UI (Always enforce Lock Screen first when opening link)
   const [showSettings, setShowSettings] = useState(false);
-  const [isSystemLocked, setIsSystemLocked] = useState<boolean>(() => Boolean(bootData.pendingVault));
+  const [isSystemLocked, setIsSystemLocked] = useState<boolean>(true);
   const [showCloudSync, setShowCloudSync] = useState(false);
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [showReminderModal, setShowReminderModal] = useState(false);
@@ -1034,6 +1047,47 @@ export default function App() {
     );
   }
 
+  if (isSystemLocked) {
+    return (
+      <>
+        <LockScreen
+          users={securityState.users}
+          activeUserId={securityState.activeUserId}
+          securitySettings={securityState.securitySettings}
+          companyLogo={state.settings.companyLogoData || DEFAULT_COMPANY_LOGO}
+          brandName={state.settings.brandName}
+          brandSubtitle={state.settings.brandSubtitle}
+          lang={state.settings.lang}
+          isVaultEncrypted={Boolean(pendingVault)}
+          onUnlockVault={handleUnlockVault}
+          onUnlock={handleUnlockSystem}
+          onAuditLog={handleSecurityAuditLog}
+        />
+        {toast && (
+          <div
+            role="status"
+            className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-60 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-extrabold shadow-xl border flex items-center gap-2 no-print ${
+              toast.tone === 'error'
+                ? 'bg-rose-700 text-white border-rose-500'
+                : toast.tone === 'info'
+                  ? 'bg-[#0b2242] text-white border-sky-400/40'
+                  : 'bg-emerald-700 text-white border-emerald-500'
+            }`}
+          >
+            {toast.tone === 'error' ? (
+              <XCircle className="w-4 h-4 shrink-0" />
+            ) : toast.tone === 'info' ? (
+              <Info className="w-4 h-4 shrink-0 text-sky-300" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            )}
+            <span>{toast.msg}</span>
+          </div>
+        )}
+      </>
+    );
+  }
+
   return (
     <>
       <div id="app-shell" className="relative min-h-screen flex flex-col">
@@ -1118,6 +1172,33 @@ export default function App() {
               onNavigate={setActiveTab}
               onToast={showToast}
               onUpdateSettings={updateSettings}
+            />
+          )}
+
+          {activeTab === 'woodwork' && (
+            <WoodworkAndFurnitureView
+              state={state}
+              onAddWoodItem={(item: WoodTimberItem) => {
+                setState((prev) => ({
+                  ...prev,
+                  woodItems: [item, ...(prev.woodItems || DEFAULT_WOOD_TIMBER_ITEMS)],
+                }));
+                showToast(
+                  isAr
+                    ? `تمت إضافة "${item.woodTypeAr}" (${item.code}) إلى مكتبة الأخشاب بنجاح.`
+                    : `Added "${item.woodTypeEn}" (${item.code}) to Timber catalog.`,
+                  'success'
+                );
+              }}
+              onDeleteWoodItem={(id: string) => {
+                setState((prev) => ({
+                  ...prev,
+                  woodItems: (prev.woodItems || DEFAULT_WOOD_TIMBER_ITEMS).filter((w) => w.id !== id),
+                }));
+                showToast(isAr ? 'تم حذف صنف الخشب المضاف.' : 'Timber record deleted.', 'info');
+              }}
+              onAddToInvoice={handlePushToInvoice}
+              onToast={showToast}
             />
           )}
 

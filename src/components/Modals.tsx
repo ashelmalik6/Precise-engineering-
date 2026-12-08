@@ -3,17 +3,23 @@ import QRCode from 'qrcode';
 import {
   AlertTriangle,
   BellRing,
+  Building2,
   CheckCircle2,
   Cloud,
   CloudDownload,
   CloudUpload,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileJson,
   FileSpreadsheet,
   FileWarning,
+  Layers,
+  Lock,
   LogOut,
   Mail,
+  Palette,
   PlusCircle,
   RefreshCw,
   RotateCcw,
@@ -28,6 +34,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { DEFAULT_COMPANY_LOGO, DEFAULT_INSTAGRAM_URL, DEFAULT_TAB_LABELS } from '../data/defaults';
+import { LOCKED_VISIBLE_TABS } from './WorkspaceSubNav';
 import {
   appendRowsToGoogleSheet,
   downloadGoogleDriveBackup,
@@ -1222,6 +1229,40 @@ interface SettingsModalProps {
   onToast: (msg: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
+const SECTION_GROUPS_FOR_SETTINGS: Array<{
+  titleAr: string;
+  titleEn: string;
+  tabs: TabId[];
+}> = [
+  {
+    titleAr: 'الأساس والأمان',
+    titleEn: 'Core & Security',
+    tabs: ['dashboard', 'security'],
+  },
+  {
+    titleAr: 'المشروعات والهندسة والموقع',
+    titleEn: 'Projects, Engineering & Site',
+    tabs: ['projects', 'floorplan', 'drawings', 'site', 'geology'],
+  },
+  {
+    titleAr: 'المالية والمشتريات والأجور والفواتير',
+    titleEn: 'Finance, Procurement, Labor & Invoices',
+    tabs: ['payments', 'purchases', 'labor', 'expenses', 'invoice'],
+  },
+  {
+    titleAr: 'المواد والتشطيبات والأخشاب والكهرباء',
+    titleEn: 'Materials, Finishes, Timber & Electrical',
+    tabs: ['items', 'specs', 'woodwork', 'search'],
+  },
+  {
+    titleAr: 'المقاولين والتقارير',
+    titleEn: 'Contractors & Reports',
+    tabs: ['contractors', 'reports'],
+  },
+];
+
+const SIMPLIFIED_MODE_HIDDEN_TABS: TabId[] = ['woodwork', 'specs', 'geology', 'search', 'drawings'];
+
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   settings,
@@ -1232,6 +1273,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToast,
 }) => {
   const [draft, setDraft] = useState<SystemSettings>(settings);
+  const [settingsTab, setSettingsTab] = useState<'sections' | 'identity' | 'appearance'>('sections');
 
   useEffect(() => {
     if (open) setDraft(settings);
@@ -1239,6 +1281,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   if (!open) return null;
   const isAr = draft.lang === 'ar';
+  const hiddenSet = new Set<TabId>(draft.hiddenTabs || []);
+  const allTabIds = Object.keys(DEFAULT_TAB_LABELS) as TabId[];
+  const visibleCount = allTabIds.filter((id) => LOCKED_VISIBLE_TABS.has(id) || !hiddenSet.has(id)).length;
+
+  const toggleTabVisibility = (tabId: TabId) => {
+    if (LOCKED_VISIBLE_TABS.has(tabId)) return;
+    setDraft((prev) => {
+      const current = new Set<TabId>(prev.hiddenTabs || []);
+      if (current.has(tabId)) {
+        current.delete(tabId);
+      } else {
+        current.add(tabId);
+      }
+      return { ...prev, hiddenTabs: Array.from(current) };
+    });
+  };
 
   const handleUploadImage = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -1274,160 +1332,345 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       aria-labelledby="settings-modal-title"
       className="fixed inset-0 z-50 bg-[#0b2242]/70 backdrop-blur-xs flex items-center justify-center p-4 no-print"
     >
-      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
-        <div className="blueprint-bg text-white p-5 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Settings className="w-5 h-5 text-sky-300" />
-            <div>
-              <h3 id="settings-modal-title" className="text-base font-black">
-                {isAr ? 'إعدادات الهوية وتحرير أسماء الأقسام والشعارات' : 'Identity, Logos & Section Name Customization'}
-              </h3>
-              <p className="text-[11px] text-[#c4cdd5]">
-                {isAr ? 'تحكم كامل بالعربية والإنجليزية في الشعارات وأسماء التبويبات' : 'Full AR/EN customization for logos and all section titles'}
-              </p>
+      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
+        {/* Modal Header */}
+        <div className="blueprint-bg text-white p-4 sm:p-5 pb-3 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-9 h-9 rounded-full bg-white/15 text-sky-200 flex items-center justify-center shrink-0">
+                <Settings className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <h3 id="settings-modal-title" className="text-sm sm:text-base font-black truncate">
+                  {isAr ? 'إعدادات النظام وتخصيص الأقسام والهوية' : 'System Settings, Sections & Identity'}
+                </h3>
+                <p className="text-[11px] text-[#c4cdd5] truncate">
+                  {isAr
+                    ? 'فعّل أو أخفِ أي قسم (مثل الأخشاب أو الكهرباء) لتقليل الازدحام، أو عدّل الهوية والمظهر'
+                    : 'Enable or hide specific sections (e.g. Timber or Electrical) to declutter navigation'}
+                </p>
+              </div>
             </div>
+            <button type="button" onClick={onClose} aria-label="Close Settings" className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer shrink-0">
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close Settings" className="text-white/80 hover:text-white cursor-pointer">
-            <X className="w-5 h-5" />
-          </button>
+
+          {/* 3-Tab Switcher inside Settings Modal */}
+          <div role="tablist" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={settingsTab === 'sections'}
+              data-testid="settings-tab-sections"
+              onClick={() => setSettingsTab('sections')}
+              className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+                settingsTab === 'sections'
+                  ? 'bg-white text-[#0b2242] shadow-sm'
+                  : 'bg-white/10 text-sky-100 hover:bg-white/20'
+              }`}
+            >
+              <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${settingsTab === 'sections' ? 'bg-sky-100 text-[#1e4e8c]' : 'bg-white/15 text-sky-200'}`}>
+                <Layers className="w-3 h-3" />
+              </span>
+              <span>{isAr ? `إظهار وإدارة الأقسام (${visibleCount}/${allTabIds.length})` : `Sections (${visibleCount}/${allTabIds.length})`}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={settingsTab === 'identity'}
+              data-testid="settings-tab-identity"
+              onClick={() => setSettingsTab('identity')}
+              className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+                settingsTab === 'identity'
+                  ? 'bg-white text-[#0b2242] shadow-sm'
+                  : 'bg-white/10 text-sky-100 hover:bg-white/20'
+              }`}
+            >
+              <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${settingsTab === 'identity' ? 'bg-sky-100 text-[#1e4e8c]' : 'bg-white/15 text-sky-200'}`}>
+                <Building2 className="w-3 h-3" />
+              </span>
+              <span>{isAr ? 'الهوية والشعارات' : 'Identity & Logos'}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={settingsTab === 'appearance'}
+              data-testid="settings-tab-appearance"
+              onClick={() => setSettingsTab('appearance')}
+              className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+                settingsTab === 'appearance'
+                  ? 'bg-white text-[#0b2242] shadow-sm'
+                  : 'bg-white/10 text-sky-100 hover:bg-white/20'
+              }`}
+            >
+              <span className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${settingsTab === 'appearance' ? 'bg-sky-100 text-[#1e4e8c]' : 'bg-white/15 text-sky-200'}`}>
+                <Palette className="w-3 h-3" />
+              </span>
+              <span>{isAr ? 'المظهر والألوان' : 'Theme & Colors'}</span>
+            </button>
+          </div>
         </div>
 
         <div className="p-5 overflow-y-auto space-y-5">
-          {/* Brand Identity Fields */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label className="form-label">{isAr ? 'اسم الشركة' : 'Company Name'}</label>
-              <input className="form-input" value={draft.brandName} onChange={(e) => setDraft({ ...draft, brandName: e.target.value })} />
-            </div>
-            <div>
-              <label className="form-label">{isAr ? 'اسم المدير / الوصف' : 'Executive Subtitle'}</label>
-              <input className="form-input" value={draft.brandSubtitle} onChange={(e) => setDraft({ ...draft, brandSubtitle: e.target.value })} />
-            </div>
-            <div>
-              <label className="form-label">{isAr ? 'عبارة الترحيب (عربي)' : 'Dashboard Greeting (AR)'}</label>
-              <input className="form-input" value={draft.greetingAr} onChange={(e) => setDraft({ ...draft, greetingAr: e.target.value })} />
-            </div>
-            <div>
-              <label className="form-label">{isAr ? 'عبارة الترحيب (إنجليزي)' : 'Dashboard Greeting (EN)'}</label>
-              <input className="form-input" value={draft.greetingEn} onChange={(e) => setDraft({ ...draft, greetingEn: e.target.value })} />
-            </div>
-            <div>
-              <label className="form-label">{isAr ? 'الهاتف / واتساب' : 'Phone / WhatsApp'}</label>
-              <input className="form-input" value={draft.companyPhone} onChange={(e) => setDraft({ ...draft, companyPhone: e.target.value })} />
-            </div>
-            <div>
-              <label className="form-label">{isAr ? 'البريد الإلكتروني' : 'Email'}</label>
-              <input className="form-input" value={draft.companyEmail} onChange={(e) => setDraft({ ...draft, companyEmail: e.target.value })} />
-            </div>
-            <div>
-              <label className="form-label">Instagram</label>
-              <input className="form-input" value={draft.companyInstagram} onChange={(e) => setDraft({ ...draft, companyInstagram: e.target.value })} />
-            </div>
-            <div>
-              <label className="form-label">Messenger URL</label>
-              <input className="form-input" value={draft.companyMessengerUrl} onChange={(e) => setDraft({ ...draft, companyMessengerUrl: e.target.value })} />
-            </div>
-          </div>
+          {/* TAB 1: Section Visibility & Names */}
+          {settingsTab === 'sections' && (
+            <div className="space-y-4">
+              {/* Quick Presets */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <div className="font-black text-[#0b2242]">
+                    {isAr ? 'تخصيص الأقسام المرئية في القوائم' : 'Customize Visible Navigation Sections'}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {isAr
+                      ? 'إخفاء أي قسم يزيله من القوائم دون حذف أي بيانات محفوظة داخله'
+                      : 'Hiding a section removes it from menus without deleting any saved records'}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="settings-show-all-tabs-btn"
+                    onClick={() => setDraft((prev) => ({ ...prev, hiddenTabs: [] }))}
+                    className="rounded-lg bg-white border border-slate-300 hover:border-[#1e4e8c] text-[#0b2242] px-2.5 py-1.5 font-extrabold cursor-pointer"
+                  >
+                    {isAr ? 'تفعيل كل الأقسام' : 'Enable All'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="settings-simplified-tabs-btn"
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        hiddenTabs: [...SIMPLIFIED_MODE_HIDDEN_TABS],
+                      }))
+                    }
+                    className="rounded-lg bg-[#0b2242] hover:bg-[#1e4e8c] text-white px-2.5 py-1.5 font-extrabold cursor-pointer"
+                  >
+                    {isAr ? 'الوضع المبسط (تقليل الازدحام)' : 'Simplified Mode'}
+                  </button>
+                </div>
+              </div>
 
-          {/* Theme Palette Setting */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
-            <div className="text-xs font-black text-[#191B1F]">
-              {isAr ? 'نمط الألوان العام للنظام (Theme Palette)' : 'System Theme Palette'}
+              {/* Grouped Section Cards with Visibility Toggle & AR/EN Labels */}
+              <div className="space-y-3.5">
+                {SECTION_GROUPS_FOR_SETTINGS.map((grp) => (
+                  <div key={grp.titleEn} className="rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="bg-slate-100/80 px-3.5 py-2 text-xs font-black text-[#0b2242] border-b border-slate-200">
+                      {isAr ? grp.titleAr : grp.titleEn}
+                    </div>
+                    <div className="divide-y divide-slate-100">
+                      {grp.tabs.map((tabId) => {
+                        const isLocked = LOCKED_VISIBLE_TABS.has(tabId);
+                        const isVisible = isLocked || !hiddenSet.has(tabId);
+
+                        return (
+                          <div
+                            key={tabId}
+                            data-testid={`settings-section-row-${tabId}`}
+                            className={`p-2.5 flex flex-wrap items-center justify-between gap-2 transition ${
+                              isVisible ? 'bg-white' : 'bg-slate-50/80 opacity-75'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <button
+                                type="button"
+                                disabled={isLocked}
+                                data-testid={`toggle-tab-visibility-${tabId}`}
+                                onClick={() => toggleTabVisibility(tabId)}
+                                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-extrabold border transition shrink-0 ${
+                                  isLocked
+                                    ? 'bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed'
+                                    : isVisible
+                                      ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300 cursor-pointer'
+                                      : 'bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-200 cursor-pointer'
+                                }`}
+                              >
+                                {isLocked ? (
+                                  <Lock className="w-3.5 h-3.5" />
+                                ) : isVisible ? (
+                                  <Eye className="w-3.5 h-3.5" />
+                                ) : (
+                                  <EyeOff className="w-3.5 h-3.5" />
+                                )}
+                                <span>
+                                  {isLocked
+                                    ? isAr ? 'أساسي' : 'Core'
+                                    : isVisible
+                                      ? isAr ? 'مُفعّل' : 'Active'
+                                      : isAr ? 'مخفي' : 'Hidden'}
+                                </span>
+                              </button>
+                              <span className="text-xs font-black text-[#0b2242] truncate">
+                                {isAr ? DEFAULT_TAB_LABELS[tabId].ar : DEFAULT_TAB_LABELS[tabId].en}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 w-full sm:w-auto sm:flex-1 sm:min-w-[220px]">
+                              <input
+                                type="text"
+                                aria-label={`${tabId} Arabic label`}
+                                className="form-input py-1 px-2 text-xs"
+                                value={draft.tabLabels?.[tabId]?.ar ?? DEFAULT_TAB_LABELS[tabId].ar}
+                                onChange={(e) => updateTabLabel(tabId, 'ar', e.target.value)}
+                              />
+                              <input
+                                type="text"
+                                aria-label={`${tabId} English label`}
+                                className="form-input py-1 px-2 text-xs"
+                                value={draft.tabLabels?.[tabId]?.en ?? DEFAULT_TAB_LABELS[tabId].en}
+                                onChange={(e) => updateTabLabel(tabId, 'en', e.target.value)}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => setDraft({ ...draft, themePreset: 'architectural_crimson' })}
-                className={`p-2.5 rounded-xl border text-start flex items-center gap-2.5 transition cursor-pointer ${
-                  (draft.themePreset || 'architectural_crimson') === 'architectural_crimson'
-                    ? 'bg-white border-[#BA1A24] ring-2 ring-[#BA1A24]/20 shadow-xs'
-                    : 'bg-white/60 border-slate-200 hover:bg-white'
-                }`}
-              >
-                <div className="flex items-center -space-x-1 rtl:space-x-reverse">
-                  <span className="w-4 h-4 rounded-full bg-[#BA1A24] border border-white inline-block" />
-                  <span className="w-4 h-4 rounded-full bg-[#191B1F] border border-white inline-block" />
-                  <span className="w-4 h-4 rounded-full bg-[#F59E0B] border border-white inline-block" />
+          )}
+
+          {/* TAB 2: Brand Identity & Logos */}
+          {settingsTab === 'identity' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="form-label">{isAr ? 'اسم الشركة' : 'Company Name'}</label>
+                  <input className="form-input" value={draft.brandName} onChange={(e) => setDraft({ ...draft, brandName: e.target.value })} />
                 </div>
                 <div>
-                  <div className="font-black text-slate-900">{isAr ? 'ألوان المعرض المعماري الحديث' : 'Architectural Gallery'}</div>
-                  <div className="text-[10px] text-slate-500">{isAr ? 'مستنبط من صورة الديكور (أحمر، كربوني، ذهبي، سيان)' : 'Extracted from uploaded room photo'}</div>
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDraft({ ...draft, themePreset: 'classic_navy' })}
-                className={`p-2.5 rounded-xl border text-start flex items-center gap-2.5 transition cursor-pointer ${
-                  draft.themePreset === 'classic_navy'
-                    ? 'bg-white border-[#0b2242] ring-2 ring-[#0b2242]/20 shadow-xs'
-                    : 'bg-white/60 border-slate-200 hover:bg-white'
-                }`}
-              >
-                <div className="flex items-center -space-x-1 rtl:space-x-reverse">
-                  <span className="w-4 h-4 rounded-full bg-[#0b2242] border border-white inline-block" />
-                  <span className="w-4 h-4 rounded-full bg-[#1e4e8c] border border-white inline-block" />
-                  <span className="w-4 h-4 rounded-full bg-[#d9a441] border border-white inline-block" />
+                  <label className="form-label">{isAr ? 'اسم المدير / الوصف' : 'Executive Subtitle'}</label>
+                  <input className="form-input" value={draft.brandSubtitle} onChange={(e) => setDraft({ ...draft, brandSubtitle: e.target.value })} />
                 </div>
                 <div>
-                  <div className="font-black text-slate-900">{isAr ? 'الكحلي الهندسي الكلاسيكي' : 'Classic Engineering Navy'}</div>
-                  <div className="text-[10px] text-slate-500">{isAr ? 'النمط التقليدي لشركة بريساسي' : 'Traditional navy & royal blue'}</div>
+                  <label className="form-label">{isAr ? 'عبارة الترحيب (عربي)' : 'Dashboard Greeting (AR)'}</label>
+                  <input className="form-input" value={draft.greetingAr} onChange={(e) => setDraft({ ...draft, greetingAr: e.target.value })} />
                 </div>
-              </button>
-            </div>
-          </div>
-
-          {/* Logo Overrides */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
-            <div className="rounded-xl border border-slate-200 p-3 space-y-2">
-              <div className="text-xs font-extrabold text-[#0b2242]">{isAr ? 'شعار الشركة (Precise)' : 'Company Logo'}</div>
-              <img
-                src={draft.companyLogoData || DEFAULT_COMPANY_LOGO}
-                alt="Company Logo Preview"
-                className="h-12 object-contain rounded bg-slate-50 p-1"
-              />
-              <label className="block rounded-lg border border-dashed border-slate-300 py-1.5 text-center text-xs font-bold text-[#1e4e8c] cursor-pointer">
-                {isAr ? 'تغيير شعار الشركة' : 'Upload Custom Company Logo'}
-                <input type="file" accept="image/*" className="hidden" onChange={(e) => handleUploadImage(e, 'companyLogoData')} />
-              </label>
-            </div>
-            <div className="rounded-xl border border-slate-200 p-3 space-y-2">
-              <div className="text-xs font-extrabold text-[#0b2242]">{isAr ? 'شعار حقوق التصميم (MAK الذهبي)' : 'Designer MAK Gold Logo'}</div>
-              <MakCopyrightBadge lang={draft.lang} customMakLogo={draft.makLogoData} variant="light" />
-              <label className="block rounded-lg border border-dashed border-slate-300 py-1.5 text-center text-xs font-bold text-[#1e4e8c] cursor-pointer">
-                {isAr ? 'رفع صورة مخصصة لشعار MAK' : 'Upload Custom MAK Logo'}
-                <input type="file" accept="image/*" className="hidden" onChange={(e) => handleUploadImage(e, 'makLogoData')} />
-              </label>
-            </div>
-          </div>
-
-          {/* Editable Section / Tab Labels */}
-          <div className="pt-2 border-t border-slate-200 space-y-2">
-            <h4 className="text-xs font-black text-[#0b2242]">
-              {isAr ? 'تخصيص أسماء الأقسام (عربي / إنجليزي)' : 'Edit Section / Tab Names (AR / EN)'}
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {(Object.keys(DEFAULT_TAB_LABELS) as TabId[])
-                .filter((tabId) => tabId !== 'geology')
-                .map((tabId) => (
-                <div key={tabId} className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    aria-label={`${tabId} Arabic label`}
-                    className="form-input text-xs"
-                    value={draft.tabLabels?.[tabId]?.ar ?? DEFAULT_TAB_LABELS[tabId].ar}
-                    onChange={(e) => updateTabLabel(tabId, 'ar', e.target.value)}
-                  />
-                  <input
-                    type="text"
-                    aria-label={`${tabId} English label`}
-                    className="form-input text-xs"
-                    value={draft.tabLabels?.[tabId]?.en ?? DEFAULT_TAB_LABELS[tabId].en}
-                    onChange={(e) => updateTabLabel(tabId, 'en', e.target.value)}
-                  />
+                <div>
+                  <label className="form-label">{isAr ? 'عبارة الترحيب (إنجليزي)' : 'Dashboard Greeting (EN)'}</label>
+                  <input className="form-input" value={draft.greetingEn} onChange={(e) => setDraft({ ...draft, greetingEn: e.target.value })} />
                 </div>
-              ))}
+                <div>
+                  <label className="form-label">{isAr ? 'الهاتف / واتساب' : 'Phone / WhatsApp'}</label>
+                  <input className="form-input" value={draft.companyPhone} onChange={(e) => setDraft({ ...draft, companyPhone: e.target.value })} />
+                </div>
+                <div>
+                  <label className="form-label">{isAr ? 'البريد الإلكتروني' : 'Email'}</label>
+                  <input className="form-input" value={draft.companyEmail} onChange={(e) => setDraft({ ...draft, companyEmail: e.target.value })} />
+                </div>
+                <div>
+                  <label className="form-label">Instagram</label>
+                  <input className="form-input" value={draft.companyInstagram} onChange={(e) => setDraft({ ...draft, companyInstagram: e.target.value })} />
+                </div>
+                <div>
+                  <label className="form-label">Messenger URL</label>
+                  <input className="form-input" value={draft.companyMessengerUrl} onChange={(e) => setDraft({ ...draft, companyMessengerUrl: e.target.value })} />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+                <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+                  <div className="text-xs font-extrabold text-[#0b2242]">{isAr ? 'شعار الشركة (Precise)' : 'Company Logo'}</div>
+                  <div className="w-16 h-16 rounded-full bg-white border border-slate-200 p-1.5 flex items-center justify-center shadow-sm overflow-hidden">
+                    <img
+                      src={draft.companyLogoData || DEFAULT_COMPANY_LOGO}
+                      alt="Company Logo Preview"
+                      className="w-full h-full object-contain rounded-full"
+                    />
+                  </div>
+                  <label className="block rounded-lg border border-dashed border-slate-300 py-1.5 text-center text-xs font-bold text-[#1e4e8c] cursor-pointer">
+                    {isAr ? 'تغيير شعار الشركة' : 'Upload Custom Company Logo'}
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => handleUploadImage(e, 'companyLogoData')} />
+                  </label>
+                </div>
+                <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+                  <div className="text-xs font-extrabold text-[#0b2242]">{isAr ? 'شعار حقوق التصميم (MAK الذهبي)' : 'Designer MAK Gold Logo'}</div>
+                  <MakCopyrightBadge lang={draft.lang} customMakLogo={draft.makLogoData} variant="light" />
+                  <label className="block rounded-lg border border-dashed border-slate-300 py-1.5 text-center text-xs font-bold text-[#1e4e8c] cursor-pointer">
+                    {isAr ? 'رفع صورة مخصصة لشعار MAK' : 'Upload Custom MAK Logo'}
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => handleUploadImage(e, 'makLogoData')} />
+                  </label>
+                </div>
+              </div>
             </div>
-          </div>
+          )}
+
+          {/* TAB 3: Theme Palette */}
+          {settingsTab === 'appearance' && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <div className="text-xs font-black text-[#171b3d]">
+                {isAr ? 'نمط الألوان العام للنظام (Theme Palette)' : 'System Theme Palette'}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <button
+                  type="button"
+                  data-testid="theme-preset-twilight"
+                  onClick={() => setDraft({ ...draft, themePreset: 'twilight_horizon' })}
+                  className={`p-3 rounded-xl border text-start flex flex-col gap-2 transition cursor-pointer ${
+                    (draft.themePreset || 'twilight_horizon') === 'twilight_horizon'
+                      ? 'bg-white border-[#353B6E] ring-2 ring-[#F5A63B]/35 shadow-xs'
+                      : 'bg-white/60 border-slate-200 hover:bg-white'
+                  }`}
+                >
+                  <div className="flex items-center -space-x-1 rtl:space-x-reverse">
+                    <span className="w-4 h-4 rounded-full bg-[#171B3D] border border-white inline-block" />
+                    <span className="w-4 h-4 rounded-full bg-[#353B6E] border border-white inline-block" />
+                    <span className="w-4 h-4 rounded-full bg-[#F5A63B] border border-white inline-block" />
+                    <span className="w-4 h-4 rounded-full bg-[#C76D7E] border border-white inline-block" />
+                  </div>
+                  <div>
+                    <div className="font-black text-slate-900">{isAr ? 'غسق الشفق والساحل' : 'Twilight Horizon'}</div>
+                    <div className="text-[10px] text-slate-500">
+                      {isAr ? 'نيلي غسقي، شروق ذهبي، وردي السماء' : 'Deep twilight indigo & sunrise amber'}
+                    </div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  data-testid="theme-preset-architectural"
+                  onClick={() => setDraft({ ...draft, themePreset: 'architectural_crimson' })}
+                  className={`p-3 rounded-xl border text-start flex flex-col gap-2 transition cursor-pointer ${
+                    draft.themePreset === 'architectural_crimson'
+                      ? 'bg-white border-[#BA1A24] ring-2 ring-[#BA1A24]/20 shadow-xs'
+                      : 'bg-white/60 border-slate-200 hover:bg-white'
+                  }`}
+                >
+                  <div className="flex items-center -space-x-1 rtl:space-x-reverse">
+                    <span className="w-4 h-4 rounded-full bg-[#BA1A24] border border-white inline-block" />
+                    <span className="w-4 h-4 rounded-full bg-[#191B1F] border border-white inline-block" />
+                    <span className="w-4 h-4 rounded-full bg-[#F59E0B] border border-white inline-block" />
+                  </div>
+                  <div>
+                    <div className="font-black text-slate-900">{isAr ? 'المعرض المعماري الحديث' : 'Architectural Gallery'}</div>
+                    <div className="text-[10px] text-slate-500">{isAr ? 'أحمر قرمزي، كربوني، ذهبي' : 'Crimson, charcoal & gold'}</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  data-testid="theme-preset-navy"
+                  onClick={() => setDraft({ ...draft, themePreset: 'classic_navy' })}
+                  className={`p-3 rounded-xl border text-start flex flex-col gap-2 transition cursor-pointer ${
+                    draft.themePreset === 'classic_navy'
+                      ? 'bg-white border-[#0b2242] ring-2 ring-[#0b2242]/20 shadow-xs'
+                      : 'bg-white/60 border-slate-200 hover:bg-white'
+                  }`}
+                >
+                  <div className="flex items-center -space-x-1 rtl:space-x-reverse">
+                    <span className="w-4 h-4 rounded-full bg-[#0b2242] border border-white inline-block" />
+                    <span className="w-4 h-4 rounded-full bg-[#1e4e8c] border border-white inline-block" />
+                    <span className="w-4 h-4 rounded-full bg-[#d9a441] border border-white inline-block" />
+                  </div>
+                  <div>
+                    <div className="font-black text-slate-900">{isAr ? 'الكحلي الهندسي الكلاسيكي' : 'Classic Engineering Navy'}</div>
+                    <div className="text-[10px] text-slate-500">{isAr ? 'النمط التقليدي لشركة بريساسي' : 'Traditional navy & royal blue'}</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
@@ -1455,11 +1698,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
             <button
               type="button"
+              data-testid="settings-save-btn"
               onClick={() => {
                 onSaveSettings(draft);
                 onClose();
               }}
-              className="rounded-xl bg-[#0b2242] hover:bg-[#1e4e8c] text-white px-5 py-2 text-xs font-extrabold cursor-pointer"
+              className="rounded-xl bg-[var(--brand-navy)] hover:bg-[var(--brand-blue)] text-white px-5 py-2 text-xs font-extrabold cursor-pointer"
             >
               {isAr ? 'حفظ التغييرات' : 'Save Changes'}
             </button>

@@ -3,6 +3,7 @@ export type Lang = 'ar' | 'en';
 export type TabId =
   | 'dashboard'
   | 'projects'
+  | 'floorplan'
   | 'specs'
   | 'woodwork'
   | 'drawings'
@@ -16,6 +17,7 @@ export type TabId =
   | 'contractors'
   | 'search'
   | 'geology'
+  | 'reports'
   | 'security';
 
 export type ProjectNoteCategory =
@@ -272,6 +274,8 @@ export interface ConstructionItem {
   marketBrand?: string;
   marketSource?: string;
   marketCheckedAt?: string;
+  actualPrice?: number;
+  estimatedQty?: number;
 }
 
 export interface PriceVarianceAnalysis {
@@ -281,6 +285,21 @@ export interface PriceVarianceAnalysis {
   absPct: number;
   signedPct: number;
   direction: 'higher' | 'lower' | 'equal';
+  severity: 'critical' | 'warning' | 'aligned';
+}
+
+export interface BoqCostVarianceAnalysis {
+  marketUnitPrice: number;
+  actualUnitPrice: number;
+  qty: number;
+  marketTotal: number;
+  actualTotal: number;
+  unitDiff: number;
+  totalDiff: number;
+  variancePct: number;
+  absVariancePct: number;
+  exceedsThreshold: boolean;
+  status: 'overrun' | 'saving' | 'aligned';
   severity: 'critical' | 'warning' | 'aligned';
 }
 
@@ -352,6 +371,7 @@ export interface SystemSettings {
   stampData: string;
   messengerQrData: string;
   tabLabels: Partial<Record<TabId, TabLabelOverride>>;
+  hiddenTabs?: TabId[];
   reminderEnabled: boolean;
   reminderNextAt: number;
   reminderSound: boolean;
@@ -363,7 +383,7 @@ export interface SystemSettings {
   lastCloudSyncFileName: string;
 }
 
-export type ThemePalettePreset = 'architectural_crimson' | 'classic_navy';
+export type ThemePalettePreset = 'twilight_horizon' | 'architectural_crimson' | 'classic_navy';
 
 // Paint and Colors Library Types
 export type PaintFinishType = 'matt' | 'eggshell' | 'semi_gloss' | 'high_gloss';
@@ -621,6 +641,53 @@ export interface WoodTimberItem {
   createdAt?: number;
 }
 
+// Interactive Interior Floor Plan, Room Assembly, Measurements & Coloring Types
+export type FloorPlanElementCategory =
+  | 'room'
+  | 'wall'
+  | 'door'
+  | 'window'
+  | 'network'
+  | 'furniture';
+
+export type FloorPlanTemplateType =
+  | 'apartment'
+  | 'house'
+  | 'office'
+  | 'studio'
+  | 'blank';
+
+export interface FloorPlanElement {
+  id: string;
+  category: FloorPlanElementCategory;
+  kind: string;
+  labelAr: string;
+  labelEn: string;
+  xM: number;
+  yM: number;
+  widthM: number;
+  lengthM: number;
+  heightM: number;
+  thicknessM?: number;
+  rotationDeg: number;
+  fillColor: string;
+  strokeColor: string;
+  opacity?: number;
+  notes?: string;
+}
+
+export interface FloorPlanProject {
+  id: string;
+  name: string;
+  templateType: FloorPlanTemplateType;
+  projectId?: string;
+  canvasWidthM: number;
+  canvasHeightM: number;
+  ceilingHeightM: number;
+  elements: FloorPlanElement[];
+  updatedAt: number;
+}
+
 export interface AppState {
   projects: Project[];
   drawings: Drawing[];
@@ -636,6 +703,7 @@ export interface AppState {
   items: ConstructionItem[];
   contractors: Contractor[];
   woodItems?: WoodTimberItem[];
+  floorPlans?: FloorPlanProject[];
   settings: SystemSettings;
   security?: SecurityState;
 }

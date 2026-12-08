@@ -1,14 +1,19 @@
 @import "tailwindcss";
 
 :root {
-  --brand-navy: #0b2242;
-  --brand-navy-deep: #07172e;
-  --brand-blue: #1e4e8c;
-  --brand-sky: #2b6bb0;
-  --brand-cyan: #0ea5e9;
-  --brand-silver: #c4cdd5;
-  --brand-gold: #d9a441;
-  --bg-canvas: #f4f5f8;
+  /* Active Theme Semantic Tokens (Default: Twilight Horizon & Sunrise) */
+  --brand-navy: #171b3d;
+  --brand-navy-deep: #0f132b;
+  --brand-blue: #353b6e;
+  --brand-sky: #6671a8;
+  --brand-cyan: #f5a63b;
+  --brand-silver: #c8cfe8;
+  --brand-gold: #f5a63b;
+  --accent-primary: #d97836;
+  --accent-primary-hover: #bd6124;
+  --accent-rose: #c76d7e;
+  --nav-icon-accent: #fcd384;
+  --bg-canvas: #eef1f8;
 
   /* Architectural Palette Extracted from User's Interior Photo */
   --crimson-beam: #BA1A24;
@@ -25,6 +30,7 @@
   html {
     font-family: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
   }
 
   html[dir="ltr"] {
@@ -35,12 +41,46 @@
     background-color: var(--bg-canvas);
     color: #0f172a;
     overflow-x: hidden;
+    touch-action: manipulation;
   }
 }
 
-/* Default / Architectural Gallery Theme (Harmonized with Precise logo steel-blue/silver + photo crimson/amber) */
-html[data-theme="architectural_crimson"],
-html:not([data-theme="classic_navy"]) {
+/* Primary Theme: Coastal Twilight & Sunrise Horizon (Extracted from St. Michael's Cornwall Photo) */
+html[data-theme="twilight_horizon"],
+html:not([data-theme="architectural_crimson"]):not([data-theme="classic_navy"]) {
+  --brand-navy: #171b3d;
+  --brand-navy-deep: #0f132b;
+  --brand-blue: #353b6e;
+  --brand-sky: #6671a8;
+  --brand-cyan: #f5a63b;
+  --brand-silver: #c8cfe8;
+  --brand-gold: #f5a63b;
+  --accent-primary: #d97836;
+  --accent-primary-hover: #bd6124;
+  --accent-rose: #c76d7e;
+  --nav-icon-accent: #fcd384;
+  --bg-canvas: #eef1f8;
+  --wallpaper-wash:
+    radial-gradient(circle at 12% 16%, rgba(245, 166, 59, 0.11), transparent 46%),
+    radial-gradient(circle at 86% 14%, rgba(53, 59, 110, 0.12), transparent 50%),
+    radial-gradient(circle at 76% 86%, rgba(102, 113, 168, 0.10), transparent 48%),
+    radial-gradient(circle at 22% 84%, rgba(199, 109, 126, 0.085), transparent 46%),
+    linear-gradient(160deg, #f3f5fb 0%, #e9edf7 52%, #edf0f9 100%);
+}
+
+/* Architectural Gallery Theme */
+html[data-theme="architectural_crimson"] {
+  --brand-navy: #141923;
+  --brand-navy-deep: #0d1119;
+  --brand-blue: #1e4e8c;
+  --brand-sky: #2b6bb0;
+  --brand-cyan: #00A3E0;
+  --brand-silver: #c4cdd5;
+  --brand-gold: #F59E0B;
+  --accent-primary: #BA1A24;
+  --accent-primary-hover: #9E131C;
+  --accent-rose: #BA1A24;
+  --nav-icon-accent: #7dd3fc;
   --bg-canvas: #eef2f7;
   --wallpaper-wash:
     radial-gradient(circle at 12% 14%, rgba(186, 26, 36, 0.085), transparent 46%),
@@ -50,7 +90,19 @@ html:not([data-theme="classic_navy"]) {
     linear-gradient(160deg, #f4f6fa 0%, #eaf0f7 52%, #eef2f8 100%);
 }
 
+/* Classic Engineering Navy Theme */
 html[data-theme="classic_navy"] {
+  --brand-navy: #0b2242;
+  --brand-navy-deep: #07172e;
+  --brand-blue: #1e4e8c;
+  --brand-sky: #2b6bb0;
+  --brand-cyan: #0ea5e9;
+  --brand-silver: #c4cdd5;
+  --brand-gold: #d9a441;
+  --accent-primary: #1e4e8c;
+  --accent-primary-hover: #0b2242;
+  --accent-rose: #0ea5e9;
+  --nav-icon-accent: #7dd3fc;
   --bg-canvas: #ebf1f8;
   --wallpaper-wash:
     radial-gradient(circle at 16% 14%, rgba(11, 34, 66, 0.095), transparent 48%),
@@ -64,17 +116,42 @@ html[data-theme="classic_navy"] {
 }
 
 .system-wallpaper-image {
+  background-image: url('/assets/aistudio/20260130_OHR.StMichaelsCornwall_EN-US0036057583_UHD_bing_ce052a82.jpg');
+  background-position: center center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  opacity: 0.09;
+  filter: saturate(0.95);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.5) 60%, rgba(0, 0, 0, 0.2) 100%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.5) 60%, rgba(0, 0, 0, 0.2) 100%);
+}
+
+html[data-theme="architectural_crimson"] .system-wallpaper-image,
+html[data-theme="classic_navy"] .system-wallpaper-image {
   background-image: url('/assets/aistudio/Gemini_Generated_Image_a2a81pa2a81pa2a8_5586d97c.jpg');
   background-position: center center;
   background-repeat: no-repeat;
   background-size: min(76vw, 760px) auto;
   mix-blend-mode: multiply;
   opacity: 0.13;
+  filter: none;
   -webkit-mask-image: radial-gradient(ellipse 84% 72% at center, black 52%, transparent 98%);
   mask-image: radial-gradient(ellipse 84% 72% at center, black 52%, transparent 98%);
 }
 
 .blueprint-bg {
+  background-color: #171b3d;
+  background-image:
+    linear-gradient(rgba(200, 207, 232, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(200, 207, 232, 0.055) 1px, transparent 1px),
+    radial-gradient(circle at 14% 22%, rgba(245, 166, 59, 0.26), transparent 48%),
+    radial-gradient(circle at 36% 78%, rgba(199, 109, 126, 0.22), transparent 50%),
+    radial-gradient(circle at 84% 18%, rgba(102, 113, 168, 0.34), transparent 52%),
+    linear-gradient(135deg, rgba(23, 27, 61, 0.96) 0%, rgba(42, 48, 92, 0.92) 55%, rgba(28, 34, 72, 0.96) 100%);
+  background-size: 26px 26px, 26px 26px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+}
+
+html[data-theme="architectural_crimson"] .blueprint-bg {
   background-color: #141923;
   background-image:
     linear-gradient(rgba(196, 205, 213, 0.055) 1px, transparent 1px),
@@ -180,6 +257,33 @@ html[data-theme="classic_navy"] .blueprint-bg {
     display: none !important;
   }
 
+  body.printing-notes #app-shell > header,
+  body.printing-notes #app-shell > div:not(main),
+  body.printing-notes #app-shell > main > *:not(:has(#print-notes-modal)) {
+    display: none !important;
+  }
+
+  body.printing-notes #print-notes-modal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+
+  body.printing-notes #print-notes-sheet {
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  body.printing-notes #print-notes-body {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
   body.printing-voucher #print-voucher-root {
     display: block !important;
     position: static !important;
@@ -212,11 +316,27 @@ html[data-theme="classic_navy"] .blueprint-bg {
     page-break-inside: avoid;
   }
 
-  .print-a4-sheet {
+  .print-a4-sheet,
+  .floorplan-print-dropzone,
+  .floorplan-print-dropzone > div {
     box-shadow: none !important;
     margin: 0 !important;
     max-width: 100% !important;
+    max-height: none !important;
     width: 100% !important;
+    overflow: visible !important;
+  }
+
+  [data-testid="floorplan-svg-canvas"] {
+    width: 100% !important;
+    height: auto !important;
+    max-width: 100% !important;
+    break-inside: avoid;
+  }
+
+  [data-testid="reports-view"] .overflow-x-auto,
+  [data-testid="a4-invoice-sheet"] .overflow-x-auto {
+    overflow: visible !important;
   }
 }
 

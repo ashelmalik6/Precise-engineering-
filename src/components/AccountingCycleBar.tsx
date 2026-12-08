@@ -115,11 +115,13 @@ export const AccountingCycleBar: React.FC<AccountingCycleBarProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             {needsFundingAlert || isOverdrawn ? (
-              <AlertTriangle
-                className={`w-5 h-5 shrink-0 mt-0.5 ${isOverdrawn ? 'text-rose-700' : 'text-amber-700'}`}
-              />
+              <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${isOverdrawn ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`}>
+                <AlertTriangle className="w-4 h-4" />
+              </span>
             ) : (
-              <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-emerald-700" />
+              <span className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
+              </span>
             )}
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-black text-[#0b2242]">
@@ -342,7 +344,9 @@ export const AccountingCycleBar: React.FC<AccountingCycleBarProps> = ({
                   {isAr ? `مرحلة ${st.stepNo}` : `STEP ${st.stepNo}`}
                 </span>
                 <div className="flex items-center gap-1 text-slate-400">
-                  <Icon className="w-4 h-4 text-[#0b2242]" />
+                  <span className="w-7 h-7 rounded-full bg-white border border-slate-200 text-[#0b2242] flex items-center justify-center shrink-0 shadow-xs">
+                    <Icon className="w-3.5 h-3.5" />
+                  </span>
                   {idx < steps.length - 1 && (
                     <FlowArrow className="w-3.5 h-3.5 hidden lg:inline text-slate-400 group-hover:text-[#1e4e8c]" />
                   )}

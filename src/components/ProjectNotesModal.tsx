@@ -1,10 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   Calendar,
   CheckCircle2,
   CheckSquare,
   Clock,
+  FileDown,
   Filter,
   Layers,
   NotebookPen,
@@ -27,6 +30,7 @@ import type {
 } from '../types';
 import { getEgyptDateISO } from '../utils/calculations';
 import { uid } from '../utils/fileHelpers';
+import { exportElementToPdf, triggerSafePrint } from '../utils/pdfExport';
 
 interface ProjectNotesModalProps {
   open: boolean;
@@ -125,6 +129,8 @@ export const ProjectNotesModal: React.FC<ProjectNotesModalProps> = ({
   const [selectedPriority, setSelectedPriority] = useState<string>('all');
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const notesSheetRef = useRef<HTMLDivElement | null>(null);
 
   // Form states
   const [title, setTitle] = useState('');
@@ -137,9 +143,16 @@ export const ProjectNotesModal: React.FC<ProjectNotesModalProps> = ({
   const [checklistItems, setChecklistItems] = useState<Array<{ id: string; text: string; done: boolean }>>([]);
   const [newChecklistText, setNewChecklistText] = useState('');
 
-  if (!open || !project) return null;
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
-  const notes: ProjectNote[] = project.notesList || [];
+  const notes: ProjectNote[] = project?.notesList || [];
 
   const filteredNotes = useMemo(() => {
     return notes
@@ -169,6 +182,20 @@ export const ProjectNotesModal: React.FC<ProjectNotesModalProps> = ({
         return b.createdAt - a.createdAt;
       });
   }, [notes, selectedCategory, selectedPriority, searchQuery]);
+
+  const totalChecklist = useMemo(() => {
+    let done = 0;
+    let total = 0;
+    for (const n of notes) {
+      if (n.checklist && n.checklist.length > 0) {
+        total += n.checklist.length;
+        done += n.checklist.filter((c) => c.done).length;
+      }
+    }
+    return { done, total };
+  }, [notes]);
+
+  if (!open || !project) return null;
 
   const resetForm = () => {
     setTitle('');
@@ -286,28 +313,38 @@ export const ProjectNotesModal: React.FC<ProjectNotesModalProps> = ({
   };
 
   const handlePrintNotebook = () => {
-    window.print();
+    triggerSafePrint('printing-notes');
   };
 
-  const totalChecklist = useMemo(() => {
-    let done = 0;
-    let total = 0;
-    for (const n of notes) {
-      if (n.checklist && n.checklist.length > 0) {
-        total += n.checklist.length;
-        done += n.checklist.filter((c) => c.done).length;
-      }
+  const handleDownloadNotesPdf = async () => {
+    setExportingPdf(true);
+    try {
+      const fileName = `Notes_${project.name || 'project'}.pdf`;
+      await exportElementToPdf(notesSheetRef.current, {
+        filename: fileName,
+        orientation: 'portrait',
+        marginMm: 8,
+      });
+      onToast?.(isAr ? 'تم حفظ نوتة المشروع بصيغة PDF بنجاح.' : 'Project notebook PDF downloaded.', 'success');
+    } catch (err) {
+      onToast?.(err instanceof Error ? err.message : isAr ? 'تعذر تصدير النوتة PDF.' : 'Notebook PDF export failed.', 'error');
+    } finally {
+      setExportingPdf(false);
     }
-    return { done, total };
-  }, [notes]);
+  };
 
   return (
     <div
+      id="print-notes-modal"
       role="dialog"
       aria-modal="true"
       className="fixed inset-0 z-50 bg-[#16181C]/75 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4"
     >
-      <div className="w-full max-w-4xl max-h-[92vh] rounded-2xl bg-white border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
+      <div
+        id="print-notes-sheet"
+        ref={notesSheetRef}
+        className="w-full max-w-4xl max-h-[92vh] rounded-2xl bg-white border border-slate-200 shadow-2xl flex flex-col overflow-hidden"
+      >
         {/* Modal Header */}
         <div className="blueprint-bg text-white px-5 py-4 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -339,21 +376,41 @@ export const ProjectNotesModal: React.FC<ProjectNotesModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 no-print">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer"
+              title={isAr ? 'رجوع للمشاريع' : 'Back to Projects'}
+            >
+              {isAr ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />}
+              <span>{isAr ? 'رجوع' : 'Back'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={exportingPdf}
+              onClick={handleDownloadNotesPdf}
+              data-testid="project-notes-pdf-btn"
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#BA1A24] hover:bg-[#9E131C] disabled:opacity-60 text-white text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer"
+              title={isAr ? 'تحميل نوتة المشروع PDF' : 'Save notebook PDF'}
+            >
+              <FileDown className="w-4 h-4" />
+              <span>{exportingPdf ? '...' : 'PDF'}</span>
+            </button>
             <button
               type="button"
               onClick={handlePrintNotebook}
-              className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[38px] p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
               title={isAr ? 'طباعة نوتة المشروع' : 'Print notebook'}
             >
               <Printer className="w-4 h-4" />
-              <span className="hidden sm:inline">{isAr ? 'طباعة النوتة' : 'Print'}</span>
+              <span className="hidden sm:inline">{isAr ? 'طباعة' : 'Print'}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
               data-testid="close-project-notes-modal-btn"
-              className="p-2 rounded-lg hover:bg-white/15 text-slate-300 hover:text-white transition cursor-pointer"
+              className="min-h-[38px] min-w-[38px] rounded-full bg-white/10 hover:bg-rose-500/80 text-white transition flex items-center justify-center cursor-pointer"
               aria-label={isAr ? 'إغلاق' : 'Close'}
             >
               <X className="w-5 h-5" />
@@ -362,7 +419,7 @@ export const ProjectNotesModal: React.FC<ProjectNotesModalProps> = ({
         </div>
 
         {/* Action & Filter Toolbar */}
-        <div className="p-3 sm:p-4 bg-slate-50 border-b border-slate-200 space-y-3 shrink-0">
+        <div className="p-3 sm:p-4 bg-slate-50 border-b border-slate-200 space-y-3 shrink-0 no-print">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             {/* Search */}
             <div className="relative flex-1 min-w-[200px] sm:min-w-[280px]">
@@ -469,7 +526,7 @@ export const ProjectNotesModal: React.FC<ProjectNotesModalProps> = ({
         </div>
 
         {/* Modal Body / Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div id="print-notes-body" className="flex-1 overflow-y-auto p-4 space-y-4">
           {/* Add / Edit Form Drawer */}
           {showAddForm && (
             <form

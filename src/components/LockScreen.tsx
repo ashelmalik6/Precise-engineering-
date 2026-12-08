@@ -16,7 +16,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import type { Lang, SecuritySettings, SystemUser } from '../types';
+import type { Lang, SecuritySettings, SystemUser, ThemePalettePreset } from '../types';
 import { extractUserFirstName } from '../utils/userGreeting';
 
 interface LockScreenProps {
@@ -27,6 +27,7 @@ interface LockScreenProps {
   brandName: string;
   brandSubtitle: string;
   lang: Lang;
+  themePreset?: ThemePalettePreset;
   isVaultEncrypted?: boolean;
   onUnlockVault?: (secret: string, selectedUserId: string) => Promise<boolean>;
   onUnlock: (userId: string) => void;
@@ -41,6 +42,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
   brandName,
   brandSubtitle,
   lang,
+  themePreset = 'twilight_horizon',
   isVaultEncrypted = false,
   onUnlockVault,
   onUnlock,
@@ -313,67 +315,86 @@ export const LockScreen: React.FC<LockScreenProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={isAr ? 'شاشة قفل وتأمين النظام' : 'System Lock Screen'}
-      className="fixed inset-0 z-50 overflow-y-auto bg-[#071324] text-white"
+      className="fixed inset-0 z-50 overflow-y-auto bg-[#0f132b] text-white"
     >
-      {/* Precise Engineering Co. Official Wallpaper Background */}
+      {/* Official System Theme Wallpaper Background */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden select-none">
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-center bg-no-repeat bg-cover opacity-20 blur-md scale-105"
-          style={{
-            backgroundImage:
-              "url('/assets/aistudio/Gemini_Generated_Image_a2a81pa2a81pa2a8_5586d97c.jpg')",
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-center bg-no-repeat bg-contain opacity-30 sm:opacity-35"
-          style={{
-            backgroundImage:
-              "url('/assets/aistudio/Gemini_Generated_Image_a2a81pa2a81pa2a8_5586d97c.jpg')",
-            maskImage: 'radial-gradient(ellipse 88% 72% at center, black 45%, transparent 96%)',
-            WebkitMaskImage:
-              'radial-gradient(ellipse 88% 72% at center, black 45%, transparent 96%)',
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#061325]/82 via-[#081a33]/70 to-[#050d1a]/92" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.12)_0%,transparent_65%)]" />
+        {themePreset === 'twilight_horizon' ? (
+          <>
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-center bg-no-repeat bg-cover opacity-55 scale-105"
+              style={{
+                backgroundImage:
+                  "url('/assets/aistudio/20260130_OHR.StMichaelsCornwall_EN-US0036057583_UHD_bing_ce052a82.jpg')",
+              }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#131736]/72 via-[#1d234d]/58 to-[#0b0e22]/90" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_32%,rgba(245,166,59,0.22)_0%,transparent_55%)]" />
+          </>
+        ) : (
+          <>
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-center bg-no-repeat bg-cover opacity-20 blur-md scale-105"
+              style={{
+                backgroundImage:
+                  "url('/assets/aistudio/Gemini_Generated_Image_a2a81pa2a81pa2a8_5586d97c.jpg')",
+              }}
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-center bg-no-repeat bg-contain opacity-30 sm:opacity-35"
+              style={{
+                backgroundImage:
+                  "url('/assets/aistudio/Gemini_Generated_Image_a2a81pa2a81pa2a8_5586d97c.jpg')",
+                maskImage: 'radial-gradient(ellipse 88% 72% at center, black 45%, transparent 96%)',
+                WebkitMaskImage:
+                  'radial-gradient(ellipse 88% 72% at center, black 45%, transparent 96%)',
+              }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#061325]/82 via-[#081a33]/70 to-[#050d1a]/92" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.12)_0%,transparent_65%)]" />
+          </>
+        )}
       </div>
 
       <div className="relative z-10 min-h-full w-full flex flex-col items-center justify-center py-5 px-4">
         <main className="w-full max-w-md mx-auto my-auto flex flex-col items-center">
           {/* Brand & Security Header */}
           <div className="flex flex-col items-center text-center mb-4">
-            <div className="rounded-2xl bg-white/95 border border-white/40 px-4 py-2 shadow-2xl flex items-center justify-center mb-2.5">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-white p-2 border-2 border-white/50 shadow-2xl flex items-center justify-center overflow-hidden mb-2.5">
               <img
                 src="/assets/aistudio/Gemini_Generated_Image_a2a81pa2a81pa2a8_5586d97c.jpg"
                 alt={brandName}
-                className="h-11 sm:h-12 w-auto max-w-[230px] object-contain"
+                className="w-full h-full object-contain rounded-full"
               />
             </div>
             <h1 dir="ltr" className="text-lg sm:text-xl font-black tracking-tight text-white drop-shadow-sm">
               {brandName}
             </h1>
-            <p className="text-xs text-sky-200/85 font-medium mt-0.5">{brandSubtitle}</p>
+            <p className="text-xs text-amber-200/90 font-medium mt-0.5">{brandSubtitle}</p>
 
             {/* Clock & Date */}
             <div className="mt-2.5 flex flex-col items-center">
               <div className="text-3xl sm:text-4xl font-black tracking-wider text-white tabular-nums drop-shadow-md">
                 {timeStr}
               </div>
-              <div className="text-xs text-sky-200/85 mt-1 font-semibold">{dateStr}</div>
+              <div className="text-xs text-slate-200/90 mt-1 font-semibold">{dateStr}</div>
             </div>
           </div>
 
           {/* Lock Status Card */}
           <div
-            className={`w-full rounded-2xl bg-[#0d192c]/88 border border-white/20 p-5 shadow-2xl backdrop-blur-md transition-transform ${
+            className={`w-full rounded-2xl bg-[#131836]/86 border border-white/20 p-5 shadow-2xl backdrop-blur-md transition-transform ${
               isShaking ? 'animate-shake' : ''
             }`}
           >
           {isVaultEncrypted && (
             <div className="mb-4 rounded-xl bg-emerald-500/12 border border-emerald-400/30 px-3 py-2 text-xs text-emerald-200 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span className="w-7 h-7 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4" />
+              </span>
               <span>
                 {isAr
                   ? 'بيانات النظام مشفرة (AES-256-GCM) في التخزين المحلي — أدخل كلمة المرور أو الرمز لفك التشفير.'
@@ -393,7 +414,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-black text-sm shrink-0 shadow-sm"
+                  className="w-10 h-10 rounded-full flex items-center justify-center text-white font-black text-sm shrink-0 shadow-sm ring-2 ring-white/25"
                   style={{ backgroundColor: activeUser?.avatarColor || '#BA1A24' }}
                 >
                   {activeUser?.displayName?.slice(0, 2) || 'PE'}
@@ -503,8 +524,8 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                   }}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
                     inputMode === 'pin'
-                      ? 'bg-[#BA1A24] text-white shadow-sm'
-                      : 'bg-white/5 text-slate-400 hover:text-white'
+                      ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                      : 'bg-white/5 text-slate-300 hover:text-white'
                   }`}
                 >
                   <KeyRound className="w-3.5 h-3.5" />
@@ -518,8 +539,8 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                   }}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
                     inputMode === 'password'
-                      ? 'bg-[#BA1A24] text-white shadow-sm'
-                      : 'bg-white/5 text-slate-400 hover:text-white'
+                      ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                      : 'bg-white/5 text-slate-300 hover:text-white'
                   }`}
                 >
                   <Lock className="w-3.5 h-3.5" />
@@ -547,7 +568,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                           key={index}
                           className={`w-4 h-4 rounded-full transition-all duration-150 ${
                             filled
-                              ? 'bg-[#BA1A24] scale-125 shadow-[0_0_12px_#BA1A24]'
+                              ? 'bg-[var(--accent-primary)] scale-125 shadow-[0_0_12px_var(--brand-gold)]'
                               : 'bg-white/15 border border-white/20'
                           }`}
                         />
@@ -598,7 +619,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                     onClick={handleSubmit}
                     disabled={pin.length < 4}
                     data-testid="unlock-submit-pin-btn"
-                    className="w-full mt-2 py-3 rounded-xl bg-[#BA1A24] hover:bg-[#a0161f] disabled:opacity-40 disabled:cursor-not-allowed font-black text-sm text-white shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full mt-2 py-3 rounded-xl bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed font-black text-sm text-white shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <ShieldCheck className="w-4 h-4" />
                     <span>{isAr ? 'فتح قفل النظام' : 'Unlock System'}</span>
@@ -624,7 +645,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                       placeholder={isAr ? 'أدخل كلمة المرور...' : 'Enter password...'}
                       autoFocus
                       data-testid="unlock-password-input"
-                      className="w-full rounded-xl bg-white/10 border border-white/20 px-4 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-[#BA1A24]"
+                      className="w-full rounded-xl bg-white/10 border border-white/20 px-4 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-[var(--brand-gold)]"
                     />
                     <button
                       type="button"
@@ -639,7 +660,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                   <button
                     type="submit"
                     data-testid="unlock-submit-password-btn"
-                    className="w-full py-2.5 rounded-xl bg-[#BA1A24] hover:bg-[#a0161f] font-black text-sm text-white shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-2.5 rounded-xl bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] font-black text-sm text-white shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <ShieldCheck className="w-4 h-4" />
                     <span>{isAr ? 'تسجيل الدخول وفتح القفل' : 'Unlock System'}</span>
@@ -675,7 +696,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
           className="fixed inset-0 z-60 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
         >
           <div className="w-full max-w-sm rounded-2xl bg-[#1e232d] border border-amber-500/40 p-5 shadow-2xl text-right">
-            <div className="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 mx-auto mb-3">
+            <div className="w-12 h-12 rounded-full bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 mx-auto mb-3">
               <ShieldAlert className="w-6 h-6" />
             </div>
             <h3 className="text-base font-black text-white text-center">

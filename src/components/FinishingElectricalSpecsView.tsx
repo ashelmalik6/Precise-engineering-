@@ -25,6 +25,7 @@ import {
   DEFAULT_FABRICS,
   DEFAULT_PAINT_COLORS,
   EXTRACTED_IMAGE_PALETTE,
+  TWILIGHT_HORIZON_PALETTE,
   type ExtractedColorItem,
 } from '../data/defaults';
 import type {
@@ -71,7 +72,7 @@ export const FinishingElectricalSpecsView: React.FC<FinishingElectricalSpecsView
   onUpdateSettings,
 }) => {
   const isAr = state.settings.lang === 'ar';
-  const currentTheme = state.settings.themePreset || 'architectural_crimson';
+  const currentTheme = state.settings.themePreset || 'twilight_horizon';
 
   const [activeSubTab, setActiveSubTab] = useState<SpecsSubTab>('paints');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
@@ -197,12 +198,12 @@ export const FinishingElectricalSpecsView: React.FC<FinishingElectricalSpecsView
   }, [calcPowerInput, calcPowerUnit, calcPhaseType, calcPowerFactor, calcCableLength]);
 
   const handleApplyArchitecturalTheme = () => {
-    onUpdateSettings?.({ themePreset: 'architectural_crimson' });
-    document.documentElement.setAttribute('data-theme', 'architectural_crimson');
+    onUpdateSettings?.({ themePreset: 'twilight_horizon' });
+    document.documentElement.setAttribute('data-theme', 'twilight_horizon');
     onToast?.(
       isAr
-        ? 'تم تطبيق نمط ألوان المعرض المعماري الحديث (المستنبط من الصورة) كنظام عام.'
-        : 'Architectural Gallery Theme applied as primary system theme.',
+        ? 'تم تطبيق ألوان غسق الشفق والساحل المستخرجة من الصورة المرفقة كنظام عام.'
+        : 'Coastal Twilight & Sunrise palette applied as primary system theme.',
       'success'
     );
   };
@@ -230,12 +231,12 @@ export const FinishingElectricalSpecsView: React.FC<FinishingElectricalSpecsView
           {/* Quick Palette Showcase Action from Photo */}
           <div className="rounded-xl bg-white/10 border border-white/15 p-3.5 sm:p-4 shrink-0 flex flex-col gap-2.5">
             <div className="text-[11px] font-bold text-amber-300 flex items-center justify-between gap-2">
-              <span>{isAr ? 'بالتة الصورة المرفوعة:' : 'Uploaded Photo Palette:'}</span>
-              <span className="text-[10px] text-sky-200">9 ألوان معمارية</span>
+              <span>{isAr ? 'بالتة ألوان النظام:' : 'System Photo Palette:'}</span>
+              <span className="text-[10px] text-sky-200">{isAr ? '6 ألوان شفق وساحل' : '6 Twilight Tones'}</span>
             </div>
-            {/* 8-color swatch strip */}
+            {/* Color swatch strip */}
             <div className="flex items-center gap-1.5">
-              {EXTRACTED_IMAGE_PALETTE.slice(0, 7).map((color) => (
+              {TWILIGHT_HORIZON_PALETTE.map((color) => (
                 <button
                   key={color.id}
                   type="button"
@@ -253,9 +254,9 @@ export const FinishingElectricalSpecsView: React.FC<FinishingElectricalSpecsView
               <button
                 type="button"
                 onClick={handleApplyArchitecturalTheme}
-                className="w-full text-center rounded-lg bg-[#BA1A24] hover:bg-[#9E131C] text-white py-1.5 px-2.5 text-xs font-black shadow-xs transition cursor-pointer"
+                className="w-full text-center rounded-lg bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-white py-1.5 px-2.5 text-xs font-black shadow-xs transition cursor-pointer"
               >
-                {isAr ? 'تطبيق لون النظام من الصورة' : 'Apply Theme From Photo'}
+                {isAr ? 'تطبيق ألوان الصورة للنظام' : 'Apply Photo System Theme'}
               </button>
             </div>
           </div>
@@ -1198,33 +1199,33 @@ export const FinishingElectricalSpecsView: React.FC<FinishingElectricalSpecsView
           <div className="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-slate-100">
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 rounded-md bg-rose-100 text-[#BA1A24] px-2.5 py-0.5 text-xs font-black">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'تحليل لوني معماري دقيق' : 'Architectural Chromatic Analysis'}</span>
+                <div className="inline-flex items-center gap-1.5 rounded-md bg-amber-100 text-[#171b3d] px-2.5 py-0.5 text-xs font-black">
+                  <Sparkles className="w-3.5 h-3.5 text-[#d97836]" />
+                  <span>{isAr ? 'ألوان النظام الرئيسية (الصورة المرفقة)' : 'Primary System Photo Palette'}</span>
                 </div>
                 <h3 className="text-lg sm:text-xl font-black text-slate-900">
-                  {isAr ? 'بالتة الألوان المستنبطة من الصورة المرفوعة بالتفصيل' : 'Detailed Color Palette Extracted from Uploaded Room Photo'}
+                  {isAr ? 'لوحة ألوان غسق الشفق والساحل — التدرجات الرسمية للنظام' : 'Coastal Twilight & Sunrise — Official System Palette'}
                 </h3>
                 <p className="text-xs text-slate-600">
                   {isAr
-                    ? 'تم استخراج الأكواد بدقة من عناصر المشهد: البروز المعلق، الأريكة الداكنة، سماء لوحة الغروب النوبية، وسائد التنجيد الأربعة، والحائط الجيري'
-                    : 'Exact color codes mapped to cantilever beam, sofa body, sunset artwork, 4 decorative cushions & wall.'}
+                    ? 'تم استخلاص النيلي الغسقي والأردوازي البنفسجي والعنبر الذهبي للشروق والمرجاني الدافئ من الصورة المرفقة لتوحيد ألوان النظام بتوازن بصري مريح.'
+                    : 'Extracted deep twilight indigo, dusk slate violet, sunrise amber, and coral rose from the attached horizon photo.'}
                 </p>
               </div>
 
               <button
                 type="button"
                 onClick={handleApplyArchitecturalTheme}
-                className="rounded-xl bg-[#BA1A24] hover:bg-[#9E131C] text-white px-4 py-2.5 text-xs font-black shadow-sm transition flex items-center gap-2 cursor-pointer shrink-0"
+                className="rounded-xl bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-white px-4 py-2.5 text-xs font-black shadow-sm transition flex items-center gap-2 cursor-pointer shrink-0"
               >
                 <Palette className="w-4 h-4" />
-                <span>{isAr ? 'تطبيق هذا النمط كنظام لألوان التطبيق' : 'Apply As Active App Theme'}</span>
+                <span>{isAr ? 'تطبيق ألوان الصورة كسمة للنظام' : 'Apply Twilight Palette As Theme'}</span>
               </button>
             </div>
 
-            {/* Extracted Colors Grid */}
+            {/* Twilight Horizon Colors Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {EXTRACTED_IMAGE_PALETTE.map((color) => (
+              {[...TWILIGHT_HORIZON_PALETTE, ...EXTRACTED_IMAGE_PALETTE].map((color) => (
                 <article
                   key={color.id}
                   className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs flex flex-col justify-between"

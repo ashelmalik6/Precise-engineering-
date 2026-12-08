@@ -7,15 +7,18 @@ import {
   BellOff,
   BellRing,
   Building2,
+  Calculator,
   CalendarClock,
   Check,
   CheckCircle2,
   Clock,
+  Download,
   ExternalLink,
   Factory,
   FilePlus2,
   FileSpreadsheet,
   Filter,
+  LayoutGrid,
   Loader2,
   Mail,
   MessageCircle,
@@ -29,6 +32,7 @@ import {
   Search,
   Sparkles,
   Star,
+  Table2,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -38,6 +42,7 @@ import {
 } from 'lucide-react';
 import type {
   AppState,
+  BoqCostVarianceAnalysis,
   ConstructionItem,
   ContractAgreementType,
   ContractAlertSeverity,
@@ -46,10 +51,12 @@ import type {
 } from '../types';
 import {
   addDaysISO,
+  analyzeBoqCostVariance,
   analyzeItemPriceVariance,
   evaluateContractorAlerts,
   formatEGP,
   getEgyptDateISO,
+  matchPurchaseActualPrice,
 } from '../utils/calculations';
 import { playReminderChime, uid } from '../utils/fileHelpers';
 
@@ -78,24 +85,30 @@ export const ItemsDbView: React.FC<ItemsDbViewProps> = ({
   onAddToInvoice,
   onToast,
 }) => {
-  const { items, settings } = state;
+  const { items, purchases, settings } = state;
   const lang = settings.lang;
   const isAr = lang === 'ar';
 
+  const [viewMode, setViewMode] = useState<'boq_analysis' | 'catalog'>('boq_analysis');
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('');
   const [varianceOnly, setVarianceOnly] = useState(false);
+  const [boqAlertsOnly, setBoqAlertsOnly] = useState(false);
   const [varianceThreshold, setVarianceThreshold] = useState<number>(10);
   const [nameAr, setNameAr] = useState('');
   const [category, setCategory] = useState('موان البناء ومسامير');
   const [brand, setBrand] = useState('');
   const [unit, setUnit] = useState('قطعة');
   const [price, setPrice] = useState('');
+  const [actualPriceInput, setActualPriceInput] = useState('');
+  const [estimatedQtyInput, setEstimatedQtyInput] = useState('1');
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editPrice, setEditPrice] = useState('');
   const [marketEditId, setMarketEditId] = useState<string | null>(null);
   const [marketEditVal, setMarketEditVal] = useState('');
+  const [actualEditId, setActualEditId] = useState<string | null>(null);
+  const [actualEditVal, setActualEditVal] = useState('');
   const [comparingBatch, setComparingBatch] = useState(false);
   const [comparingItemId, setComparingItemId] = useState<string | null>(null);
   const [compareOffset, setCompareOffset] = useState(0);
@@ -107,13 +120,19 @@ export const ItemsDbView: React.FC<ItemsDbViewProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!nameAr.trim()) return;
+    const marketUnit = Math.max(0, Number(price) || 0);
+    const parsedActual = actualPriceInput.trim() !== '' ? Math.max(0, Number(actualPriceInput) || 0) : undefined;
+    const parsedQty = Math.max(1, Number(estimatedQtyInput) || 1);
     onAddItem({
       id: uid('it'),
       category: category.trim() || 'عام',
       nameAr: nameAr.trim(),
       nameEn: nameAr.trim(),
       unit: unit.trim() || 'وحدة',
-      price: Math.max(0, Number(price) || 0),
+      price: marketUnit,
+      marketPrice: marketUnit > 0 ? marketUnit : undefined,
+      actualPrice: parsedActual,
+      estimatedQty: parsedQty,
       brand: brand.trim() || undefined,
       updatedAt: getEgyptDateISO(),
       priceSource: isAr ? 'إدخال يدوي' : 'Manual Entry',
@@ -121,6 +140,8 @@ export const ItemsDbView: React.FC<ItemsDbViewProps> = ({
     setNameAr('');
     setBrand('');
     setPrice('');
+    setActualPriceInput('');
+    setEstimatedQtyInput('1');
   };
 
   const varianceById = useMemo(() => {
@@ -132,6 +153,72 @@ export const ItemsDbView: React.FC<ItemsDbViewProps> = ({
     }
     return map;
   }, [items, varianceThreshold]);
+
+  // BOQ Cost Variance: Recorded Market Price vs Actual Price (with purchase matching fallback)
+  const boqAnalysisById = useMemo(() => {
+    const map = new Map<
+      string,
+      BoqCostVarianceAnalysis & { matchedPurchasePrice: number | null; effectiveMarket: number; effectiveActual: number }
+    >();
+    for (const it of items) {
+      const effectiveMarket =
+        typeof it.marketPrice === 'number' && it.marketPrice > 0 ? it.marketPrice : it.price;
+      const matchedPurchasePrice = matchPurchaseActualPrice(it, purchases);
+      const effectiveActual =
+        typeof it.actualPrice === 'number' && it.actualPrice > 0
+          ? it.actualPrice
+          : matchedPurchasePrice !== null
+            ? matchedPurchasePrice
+            : it.price;
+      const qty = typeof it.estimatedQty === 'number' && it.estimatedQty > 0 ? it.estimatedQty : 1;
+      const analysis = analyzeBoqCostVariance(effectiveMarket, effectiveActual, qty, varianceThreshold);
+      map.set(it.id, {
+        ...analysis,
+        matchedPurchasePrice,
+        effectiveMarket,
+        effectiveActual,
+      });
+    }
+    return map;
+  }, [items, purchases, varianceThreshold]);
+
+  const boqSummary = useMemo(() => {
+    let totalMarketCost = 0;
+    let totalActualCost = 0;
+    let exceedsCount = 0;
+    let overrunExceedCount = 0;
+    let savingExceedCount = 0;
+    let warningCount = 0;
+
+    for (const it of items) {
+      const a = boqAnalysisById.get(it.id);
+      if (!a) continue;
+      totalMarketCost += a.marketTotal;
+      totalActualCost += a.actualTotal;
+      if (a.exceedsThreshold) {
+        exceedsCount += 1;
+        if (a.status === 'overrun') overrunExceedCount += 1;
+        if (a.status === 'saving') savingExceedCount += 1;
+      } else if (a.severity === 'warning') {
+        warningCount += 1;
+      }
+    }
+
+    const netDiff = Math.round((totalActualCost - totalMarketCost) * 100) / 100;
+    const netVariancePct =
+      totalMarketCost > 0 ? Math.round((netDiff / totalMarketCost) * 1000) / 10 : 0;
+
+    return {
+      totalMarketCost: Math.round(totalMarketCost * 100) / 100,
+      totalActualCost: Math.round(totalActualCost * 100) / 100,
+      netDiff,
+      netVariancePct,
+      exceedsCount,
+      overrunExceedCount,
+      savingExceedCount,
+      warningCount,
+    };
+  }, [items, boqAnalysisById]);
 
   const varianceStats = useMemo(() => {
     let comparedCount = 0;
@@ -177,12 +264,92 @@ export const ItemsDbView: React.FC<ItemsDbViewProps> = ({
     return true;
   });
 
-  const filtered = varianceOnly
-    ? baseFiltered.filter((it) => {
-        const v = varianceById.get(it.id);
-        return v && (v.severity === 'critical' || v.severity === 'warning');
-      })
-    : baseFiltered;
+  const filtered = baseFiltered.filter((it) => {
+    if (varianceOnly) {
+      const v = varianceById.get(it.id);
+      if (!v || (v.severity !== 'critical' && v.severity !== 'warning')) return false;
+    }
+    if (boqAlertsOnly) {
+      const b = boqAnalysisById.get(it.id);
+      if (!b || !b.exceedsThreshold) return false;
+    }
+    return true;
+  });
+
+  const handleSyncActualFromPurchases = () => {
+    let updatedCount = 0;
+    for (const it of items) {
+      const matched = matchPurchaseActualPrice(it, purchases);
+      if (matched !== null && matched > 0 && it.actualPrice !== matched) {
+        onUpdateItem(it.id, {
+          actualPrice: matched,
+          updatedAt: getEgyptDateISO(),
+        });
+        updatedCount += 1;
+      }
+    }
+    if (updatedCount > 0) {
+      onToast(
+        isAr
+          ? `تمت مزامنة السعر الفعلي لـ ${updatedCount} بند من فواتير المشتريات المسجلة.`
+          : `Synced actual unit prices for ${updatedCount} item(s) from recorded purchases.`,
+        'success'
+      );
+    } else {
+      onToast(
+        isAr
+          ? 'لا توجد فواتير مشتريات جديدة مطابقة لتحديث الأسعار الفعلية — يمكنك تعديل السعر الفعلي يدوياً في أي صف.'
+          : 'No new matching purchase prices found — you can edit actual prices inline anytime.',
+        'info'
+      );
+    }
+  };
+
+  const handleExportBoqCsv = () => {
+    const headers = [
+      'ID',
+      'Category',
+      'Item Name',
+      'Unit',
+      'Qty',
+      'Market Unit Price (EGP)',
+      'Actual Unit Price (EGP)',
+      'Market Total (EGP)',
+      'Actual Total (EGP)',
+      'Variance (EGP)',
+      'Variance (%)',
+      `Exceeds >${varianceThreshold}%`,
+    ];
+    const escapeCsv = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const rows = filtered.map((it) => {
+      const b = boqAnalysisById.get(it.id)!;
+      return [
+        it.id,
+        it.category,
+        isAr ? it.nameAr : it.nameEn,
+        it.unit,
+        b.qty,
+        b.marketUnitPrice,
+        b.actualUnitPrice,
+        b.marketTotal,
+        b.actualTotal,
+        b.totalDiff,
+        `${b.variancePct}%`,
+        b.exceedsThreshold ? 'ALERT (>10%)' : 'OK',
+      ]
+        .map(escapeCsv)
+        .join(',');
+    });
+    const csv = `\uFEFF${[headers.map(escapeCsv).join(','), ...rows].join('\n')}`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `BOQ_Cost_Variance_${getEgyptDateISO()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onToast(isAr ? 'تم تصدير تحليل تكاليف البنود (BOQ) بصيغة CSV.' : 'BOQ Variance CSV exported.', 'success');
+  };
 
   const runLiveComparison = async (targetItems: ConstructionItem[], singleId?: string) => {
     if (targetItems.length === 0) return;
@@ -479,7 +646,7 @@ export const ItemsDbView: React.FC<ItemsDbViewProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-6 gap-2.5 pt-3 border-t border-slate-100">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-8 gap-2.5 pt-3 border-t border-slate-100">
           <input
             type="text"
             className="form-input sm:col-span-2"
@@ -502,23 +669,41 @@ export const ItemsDbView: React.FC<ItemsDbViewProps> = ({
             value={brand}
             onChange={(e) => setBrand(e.target.value)}
           />
+          <input
+            type="text"
+            className="form-input"
+            placeholder={isAr ? 'الوحدة' : 'Unit'}
+            value={unit}
+            onChange={(e) => setUnit(e.target.value)}
+          />
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            className="form-input tabular-nums"
+            placeholder={isAr ? 'السعر السوقي *' : 'Market Price *'}
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            required
+          />
           <div className="grid grid-cols-2 gap-1.5">
-            <input
-              type="text"
-              className="form-input"
-              placeholder={isAr ? 'الوحدة' : 'Unit'}
-              value={unit}
-              onChange={(e) => setUnit(e.target.value)}
-            />
             <input
               type="number"
               min="0"
               step="0.01"
               className="form-input tabular-nums"
-              placeholder={isAr ? 'السعر' : 'Price'}
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              required
+              placeholder={isAr ? 'الفعلي' : 'Actual'}
+              value={actualPriceInput}
+              onChange={(e) => setActualPriceInput(e.target.value)}
+            />
+            <input
+              type="number"
+              min="1"
+              step="0.01"
+              className="form-input tabular-nums"
+              placeholder={isAr ? 'الكمية' : 'Qty'}
+              value={estimatedQtyInput}
+              onChange={(e) => setEstimatedQtyInput(e.target.value)}
             />
           </div>
           <button
@@ -529,6 +714,208 @@ export const ItemsDbView: React.FC<ItemsDbViewProps> = ({
           </button>
         </form>
       </div>
+
+      {/* BOQ Cost Analysis Summary & Visual Variance Banner */}
+      <section
+        data-testid="boq-cost-analysis-section"
+        className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-black text-[#0b2242] flex items-center gap-2">
+              <Calculator className="w-5 h-5 text-[#BA1A24]" />
+              <span>
+                {isAr
+                  ? 'تحليل تكاليف البنود (BOQ): مقارنة السعر المسجل للسوق بالسعر الفعلي'
+                  : 'BOQ Cost Variance Analysis: Recorded Market vs. Actual Execution Price'}
+              </span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {isAr
+                ? `تنبيه بصري فوري باللون الأحمر عند تجاوز فارق السعر الفعلي عن السعر المسجل للسوق نسبة ${varianceThreshold}%`
+                : `Automatic visual alerts whenever actual unit price diverges by more than ${varianceThreshold}% from recorded market price`}
+            </p>
+          </div>
+
+          {/* View Mode & Action Buttons */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setViewMode('boq_analysis')}
+                data-testid="boq-view-table-btn"
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
+                  viewMode === 'boq_analysis'
+                    ? 'bg-[#0b2242] text-white shadow-xs'
+                    : 'text-slate-700 hover:text-[#0b2242]'
+                }`}
+              >
+                <Table2 className="w-3.5 h-3.5" />
+                <span>{isAr ? 'جدول تحليل BOQ' : 'BOQ Analysis Table'}</span>
+                {boqSummary.exceedsCount > 0 && (
+                  <span className="rounded bg-[#BA1A24] text-white px-1.5 py-0.2 text-[10px] font-black tabular-nums">
+                    {boqSummary.exceedsCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('catalog')}
+                data-testid="boq-view-cards-btn"
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
+                  viewMode === 'catalog'
+                    ? 'bg-[#0b2242] text-white shadow-xs'
+                    : 'text-slate-700 hover:text-[#0b2242]'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>{isAr ? 'بطاقات الكتالوج' : 'Catalog Cards'}</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSyncActualFromPurchases}
+              data-testid="sync-actual-from-purchases-btn"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-[#0b2242] px-3 py-1.5 text-xs font-extrabold cursor-pointer min-h-[38px]"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-[#1e4e8c]" />
+              <span>{isAr ? 'مزامنة الفعلي من المشتريات' : 'Sync Actual from Purchases'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportBoqCsv}
+              data-testid="export-boq-csv-btn"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 text-xs font-extrabold cursor-pointer min-h-[38px]"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{isAr ? 'تصدير CSV' : 'Export CSV'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 4 BOQ Cost KPI Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <div className="text-[11px] font-bold text-slate-500">
+              {isAr ? 'إجمالي التكلفة المسجلة (السوق)' : 'Total Market BOQ Cost'}
+            </div>
+            <div className="text-base sm:text-lg font-black text-[#0b2242] tabular-nums mt-1">
+              {formatEGP(boqSummary.totalMarketCost, lang)}
+            </div>
+          </div>
+          <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3">
+            <div className="text-[11px] font-bold text-[#1e4e8c]">
+              {isAr ? 'إجمالي التكلفة الفعلية المقدرة' : 'Total Actual BOQ Cost'}
+            </div>
+            <div className="text-base sm:text-lg font-black text-[#0b2242] tabular-nums mt-1">
+              {formatEGP(boqSummary.totalActualCost, lang)}
+            </div>
+          </div>
+          <div
+            className={`rounded-xl border p-3 ${
+              boqSummary.netDiff > 0
+                ? 'border-rose-200 bg-rose-50/70'
+                : boqSummary.netDiff < 0
+                  ? 'border-emerald-200 bg-emerald-50/70'
+                  : 'border-slate-200 bg-white'
+            }`}
+          >
+            <div className="text-[11px] font-bold text-slate-600">
+              {isAr ? 'صافي فارق التكلفة ونسبته' : 'Net Cost Variance & %'}
+            </div>
+            <div
+              className={`text-base sm:text-lg font-black tabular-nums mt-1 ${
+                boqSummary.netDiff > 0
+                  ? 'text-[#BA1A24]'
+                  : boqSummary.netDiff < 0
+                    ? 'text-emerald-700'
+                    : 'text-[#0b2242]'
+              }`}
+            >
+              {boqSummary.netDiff > 0 ? '+' : ''}
+              {formatEGP(boqSummary.netDiff, lang)} ({boqSummary.netVariancePct > 0 ? '+' : ''}
+              {boqSummary.netVariancePct}%)
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBoqAlertsOnly((v) => !v)}
+            data-testid="filter-boq-alerts-btn"
+            className={`text-start rounded-xl border p-3 transition cursor-pointer ${
+              boqSummary.exceedsCount > 0
+                ? boqAlertsOnly
+                  ? 'border-[#BA1A24] bg-[#BA1A24] text-white shadow-sm'
+                  : 'border-rose-300 bg-rose-50 hover:border-[#BA1A24] text-rose-900'
+                : 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1 text-[11px] font-bold">
+              <span>
+                {isAr ? `بنود تتجاوز > ${varianceThreshold}%` : `Alerts > ${varianceThreshold}%`}
+              </span>
+              {boqSummary.exceedsCount > 0 ? (
+                <AlertTriangle className={`w-4 h-4 ${boqAlertsOnly ? 'text-amber-300' : 'text-[#BA1A24] animate-pulse'}`} />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+              )}
+            </div>
+            <div className="text-base sm:text-lg font-black tabular-nums mt-1">
+              {boqSummary.exceedsCount}{' '}
+              <span className="text-[11px] font-bold opacity-85">
+                {boqSummary.exceedsCount > 0
+                  ? isAr
+                    ? `(${boqSummary.overrunExceedCount} زيادة • ${boqSummary.savingExceedCount} وفر)`
+                    : `(${boqSummary.overrunExceedCount} overrun • ${boqSummary.savingExceedCount} saving)`
+                  : isAr
+                    ? 'الأسعار ضمن النطاق الآمن'
+                    : 'Within safe margin'}
+              </span>
+            </div>
+          </button>
+        </div>
+
+        {/* High-Visibility Alert Banner when > 10% Exceeded */}
+        {boqSummary.exceedsCount > 0 && (
+          <div
+            role="alert"
+            data-testid="boq-over-10-alert-banner"
+            className="rounded-xl border-2 border-[#BA1A24]/60 bg-rose-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="rounded-lg bg-[#BA1A24] text-white p-2 shrink-0 animate-pulse">
+                <AlertTriangle className="w-4 h-4" />
+              </span>
+              <div>
+                <div className="text-xs sm:text-sm font-black text-rose-950">
+                  {isAr
+                    ? `تنبيه تجاوز التكلفة: يوجد ${boqSummary.exceedsCount} بند تجاوز فارق السعر الفعلي فيه نسبة ${varianceThreshold}% عن السعر المسجل للسوق!`
+                    : `Cost Variance Alert: ${boqSummary.exceedsCount} BOQ item(s) exceed the ${varianceThreshold}% threshold between Market and Actual price!`}
+                </div>
+                <div className="text-[11px] text-rose-800 font-semibold">
+                  {isAr
+                    ? 'راجع البنود المظللة باللون الأحمر أدناه لضبط التسعير أو التفاوض مع الموردين.'
+                    : 'Inspect the highlighted red items below to adjust pricing or negotiate supplier rates.'}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBoqAlertsOnly((v) => !v)}
+              className="rounded-lg bg-[#BA1A24] hover:bg-[#9E131C] text-white px-3 py-1.5 text-xs font-extrabold cursor-pointer"
+            >
+              {boqAlertsOnly
+                ? isAr
+                  ? 'إظهار كافة البنود'
+                  : 'Show All Items'
+                : isAr
+                  ? `عرض المتجاوزة فقط (${boqSummary.exceedsCount})`
+                  : `Filter Exceeded (${boqSummary.exceedsCount})`}
+            </button>
+          </div>
+        )}
+      </section>
 
       {/* Search + Category Quick Filter Strip */}
       <div className="space-y-2.5">
@@ -584,13 +971,241 @@ export const ItemsDbView: React.FC<ItemsDbViewProps> = ({
         </div>
       </div>
 
+      {/* BOQ Cost Comparison Interactive Table */}
+      {viewMode === 'boq_analysis' && (
+        <section
+          data-testid="boq-analysis-table-section"
+          className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden"
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-start border-collapse">
+              <thead>
+                <tr className="bg-[#0b2242] text-white font-extrabold">
+                  <th className="py-3 px-3 text-start">{isAr ? 'البند / الصنف' : 'BOQ Item'}</th>
+                  <th className="py-3 px-2.5 text-center">{isAr ? 'الكمية' : 'Qty'}</th>
+                  <th className="py-3 px-2.5 text-center">{isAr ? 'السعر المسجل (السوق)' : 'Market Price'}</th>
+                  <th className="py-3 px-2.5 text-center">{isAr ? 'السعر الفعلي' : 'Actual Price'}</th>
+                  <th className="py-3 px-2.5 text-center">{isAr ? 'إجمالي السوق vs الفعلي' : 'Market vs Actual Total'}</th>
+                  <th className="py-3 px-3 text-center">{isAr ? 'فارق السعر والتنبيه' : 'Variance & Alert'}</th>
+                  <th className="py-3 px-2.5 text-center">{isAr ? 'إجراء' : 'Action'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered.map((it) => {
+                  const b = boqAnalysisById.get(it.id)!;
+                  const isOverrunAlert = b.exceedsThreshold && b.status === 'overrun';
+                  const isSavingAlert = b.exceedsThreshold && b.status === 'saving';
+                  const progressWidth = Math.min(100, Math.round(b.absVariancePct * 2.5));
+
+                  return (
+                    <tr
+                      key={it.id}
+                      data-testid={`boq-row-${it.id}`}
+                      className={`transition ${
+                        isOverrunAlert
+                          ? 'bg-rose-50/85 hover:bg-rose-100/70'
+                          : isSavingAlert
+                            ? 'bg-sky-50/75 hover:bg-sky-100/60'
+                            : b.severity === 'warning'
+                              ? 'bg-amber-50/50 hover:bg-amber-50/80'
+                              : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <td className="py-2.5 px-3 min-w-[210px]">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="rounded bg-slate-100 text-[#1e4e8c] px-1.5 py-0.5 text-[10px] font-extrabold">
+                            {it.category}
+                          </span>
+                          <span className="text-[10px] font-bold text-slate-500">({it.unit})</span>
+                        </div>
+                        <div className="font-black text-[#0b2242] mt-1 leading-snug">
+                          {isAr ? it.nameAr : it.nameEn}
+                        </div>
+                        {b.matchedPurchasePrice !== null && (
+                          <div className="text-[10px] text-emerald-700 font-bold mt-0.5">
+                            {isAr
+                              ? `سعر شراء مرصود: ${formatEGP(b.matchedPurchasePrice, lang)}`
+                              : `Logged Purchase: ${formatEGP(b.matchedPurchasePrice, lang)}`}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Editable Qty */}
+                      <td className="py-2.5 px-2 text-center">
+                        <input
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          aria-label={`${isAr ? 'الكمية التقديرية' : 'Qty'} ${it.nameAr}`}
+                          data-testid={`boq-qty-input-${it.id}`}
+                          className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-center font-extrabold text-[#0b2242] tabular-nums"
+                          value={it.estimatedQty ?? 1}
+                          onChange={(e) => {
+                            const nextQty = Math.max(0.01, Number(e.target.value) || 1);
+                            onUpdateItem(it.id, { estimatedQty: nextQty });
+                          }}
+                        />
+                      </td>
+
+                      {/* Editable Recorded Market Price */}
+                      <td className="py-2.5 px-2 text-center">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          aria-label={`${isAr ? 'السعر المسجل للسوق' : 'Market Price'} ${it.nameAr}`}
+                          data-testid={`boq-market-input-${it.id}`}
+                          className="w-28 rounded-lg border border-slate-300 bg-white px-2 py-1 text-center font-extrabold text-[#0b2242] tabular-nums"
+                          value={b.effectiveMarket}
+                          onChange={(e) => {
+                            const val = Math.max(0, Number(e.target.value) || 0);
+                            onUpdateItem(it.id, {
+                              marketPrice: val,
+                              price: val,
+                              marketCheckedAt: getEgyptDateISO(),
+                            });
+                          }}
+                        />
+                      </td>
+
+                      {/* Editable Actual Price */}
+                      <td className="py-2.5 px-2 text-center">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          aria-label={`${isAr ? 'السعر الفعلي' : 'Actual Price'} ${it.nameAr}`}
+                          data-testid={`boq-actual-input-${it.id}`}
+                          className={`w-28 rounded-lg border px-2 py-1 text-center font-black tabular-nums bg-white ${
+                            isOverrunAlert
+                              ? 'border-[#BA1A24] text-[#BA1A24] ring-1 ring-rose-300'
+                              : isSavingAlert
+                                ? 'border-sky-500 text-[#1e4e8c]'
+                                : 'border-slate-300 text-[#0b2242]'
+                          }`}
+                          value={b.effectiveActual}
+                          onChange={(e) => {
+                            const val = Math.max(0, Number(e.target.value) || 0);
+                            onUpdateItem(it.id, {
+                              actualPrice: val,
+                              updatedAt: getEgyptDateISO(),
+                            });
+                          }}
+                        />
+                      </td>
+
+                      {/* Totals Comparison */}
+                      <td className="py-2.5 px-2.5 text-center tabular-nums">
+                        <div className="text-[11px] font-bold text-slate-500">
+                          {isAr ? 'سوق:' : 'Mkt:'} {formatEGP(b.marketTotal, lang)}
+                        </div>
+                        <div className="font-black text-[#0b2242]">
+                          {isAr ? 'فعلي:' : 'Act:'} {formatEGP(b.actualTotal, lang)}
+                        </div>
+                      </td>
+
+                      {/* Visual Variance Bar + Alert Pill */}
+                      <td className="py-2.5 px-3 min-w-[205px]">
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span
+                            data-testid={`boq-variance-badge-${it.id}`}
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-black tabular-nums ${
+                              isOverrunAlert
+                                ? 'bg-[#BA1A24] text-white shadow-xs'
+                                : isSavingAlert
+                                  ? 'bg-[#1e4e8c] text-white'
+                                  : b.severity === 'warning'
+                                    ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                    : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {isOverrunAlert && <AlertTriangle className="w-3 h-3" />}
+                            {b.variancePct > 0 ? '+' : ''}
+                            {b.variancePct}%
+                            {b.exceedsThreshold &&
+                              (isOverrunAlert
+                                ? isAr
+                                  ? ' • تجاوز >10%'
+                                  : ' • Alert >10%'
+                                : isAr
+                                  ? ' • وفر >10%'
+                                  : ' • Saving >10%')}
+                          </span>
+                          <span
+                            className={`text-[11px] font-extrabold tabular-nums ${
+                              b.totalDiff > 0
+                                ? 'text-[#BA1A24]'
+                                : b.totalDiff < 0
+                                  ? 'text-emerald-700'
+                                  : 'text-slate-500'
+                            }`}
+                          >
+                            {b.totalDiff > 0 ? '+' : ''}
+                            {formatEGP(b.totalDiff, lang)}
+                          </span>
+                        </div>
+                        <div className="h-2 rounded-full bg-slate-200/80 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              isOverrunAlert
+                                ? 'bg-[#BA1A24]'
+                                : isSavingAlert
+                                  ? 'bg-[#00A3E0]'
+                                  : b.severity === 'warning'
+                                    ? 'bg-amber-500'
+                                    : 'bg-emerald-500'
+                            }`}
+                            style={{ width: `${Math.max(4, progressWidth)}%` }}
+                          />
+                        </div>
+                      </td>
+
+                      {/* Actions */}
+                      <td className="py-2.5 px-2 text-center">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onAddToInvoice(
+                                isAr ? it.nameAr : it.nameEn,
+                                it.unit,
+                                b.qty,
+                                b.effectiveActual
+                              )
+                            }
+                            title={isAr ? 'إضافة للفاتورة بالسعر الفعلي' : 'Add to invoice at actual price'}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#0b2242] hover:bg-[#1e4e8c] text-white px-2 py-1 text-[10px] font-extrabold cursor-pointer"
+                          >
+                            <FilePlus2 className="w-3 h-3" />
+                            <span>{isAr ? 'للفاتورة' : 'Invoice'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteItem(it.id)}
+                            aria-label={`Delete ${it.nameAr}`}
+                            className="text-slate-400 hover:text-rose-600 p-1 rounded cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {/* Items Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 ${viewMode === 'boq_analysis' ? 'hidden' : ''}`}>
         {filtered.map((it) => {
           const isEditing = editingId === it.id;
           const variance = varianceById.get(it.id);
-          const isCritical = variance?.severity === 'critical';
-          const isWarning = variance?.severity === 'warning';
+          const boqVar = boqAnalysisById.get(it.id)!;
+          const isCritical = variance?.severity === 'critical' || boqVar.exceedsThreshold;
+          const isWarning = !isCritical && (variance?.severity === 'warning' || boqVar.severity === 'warning');
           const isSingleChecking = comparingItemId === it.id;
 
           return (
@@ -599,7 +1214,7 @@ export const ItemsDbView: React.FC<ItemsDbViewProps> = ({
               data-testid={`boq-item-${it.id}`}
               className={`rounded-xl bg-white border p-3.5 shadow-sm flex flex-col justify-between gap-2.5 transition ${
                 isCritical
-                  ? 'border-rose-300 ring-1 ring-rose-100'
+                  ? 'border-rose-400 ring-1 ring-rose-200'
                   : isWarning
                     ? 'border-amber-300'
                     : 'border-slate-200 hover:border-[#2b6bb0]/60'
@@ -860,6 +1475,96 @@ export const ItemsDbView: React.FC<ItemsDbViewProps> = ({
                     )}
                   </div>
                 )}
+
+                {/* BOQ Market vs Actual Cost Strip + >10% Alert */}
+                <div
+                  className={`mt-2.5 rounded-lg border p-2 text-[11px] space-y-1.5 ${
+                    boqVar.exceedsThreshold
+                      ? boqVar.status === 'overrun'
+                        ? 'bg-rose-50 border-rose-300'
+                        : 'bg-sky-50 border-sky-300'
+                      : 'bg-slate-50/70 border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-600">
+                      {isAr ? 'السعر الفعلي للموقع:' : 'Actual Site Price:'}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`font-black tabular-nums ${
+                          boqVar.exceedsThreshold && boqVar.status === 'overrun'
+                            ? 'text-[#BA1A24]'
+                            : 'text-[#0b2242]'
+                        }`}
+                      >
+                        {formatEGP(boqVar.effectiveActual, lang)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActualEditId(actualEditId === it.id ? null : it.id);
+                          setActualEditVal(String(boqVar.effectiveActual));
+                        }}
+                        title={isAr ? 'تعديل السعر الفعلي' : 'Edit actual price'}
+                        className="text-slate-500 hover:text-[#1e4e8c] p-0.5 rounded cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {actualEditId === it.id && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const val = Math.max(0, Number(actualEditVal) || 0);
+                        onUpdateItem(it.id, { actualPrice: val, updatedAt: getEgyptDateISO() });
+                        setActualEditId(null);
+                        onToast(isAr ? 'تم حفظ السعر الفعلي وتحديث تحليل BOQ.' : 'Actual price saved.', 'success');
+                      }}
+                      className="flex items-center gap-1"
+                    >
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        className="form-input py-1 px-2 text-xs tabular-nums flex-1 bg-white"
+                        value={actualEditVal}
+                        onChange={(e) => setActualEditVal(e.target.value)}
+                        autoFocus
+                      />
+                      <button
+                        type="submit"
+                        className="rounded bg-[#0b2242] text-white px-2 py-1 text-[10px] font-extrabold cursor-pointer"
+                      >
+                        {isAr ? 'حفظ' : 'Save'}
+                      </button>
+                    </form>
+                  )}
+
+                  {boqVar.exceedsThreshold && (
+                    <div
+                      className={`flex items-center justify-between gap-1 text-[10px] font-black rounded px-1.5 py-0.5 ${
+                        boqVar.status === 'overrun'
+                          ? 'bg-[#BA1A24] text-white'
+                          : 'bg-[#1e4e8c] text-white'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3" />
+                        {boqVar.status === 'overrun'
+                          ? isAr
+                            ? `تنبيه تجاوز الفارق +${boqVar.variancePct}% (>${varianceThreshold}%)`
+                            : `Alert: +${boqVar.variancePct}% overrun (>${varianceThreshold}%)`
+                          : isAr
+                            ? `وفر عن السوق ${boqVar.variancePct}% (>${varianceThreshold}%)`
+                            : `Saving: ${boqVar.variancePct}% (>${varianceThreshold}%)`}
+                      </span>
+                      <span className="tabular-nums">{formatEGP(boqVar.totalDiff, lang)}</span>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">

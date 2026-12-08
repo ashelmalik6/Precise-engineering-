@@ -113,6 +113,7 @@ export const MAK_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 
 export const DEFAULT_TAB_LABELS: Record<TabId, { ar: string; en: string }> = {
   dashboard: { ar: 'لوحة التحكم', en: 'Dashboard' },
   projects: { ar: 'المشروعات', en: 'Projects' },
+  floorplan: { ar: 'التخطيط الداخلي والمقاسات', en: 'Interior Floor Plan' },
   specs: { ar: 'مكتبة الألوان والتشطيبات والكهرباء', en: 'Finishing & Electrical Specs' },
   woodwork: { ar: 'النجارة والأخشاب والأثاث', en: 'Carpentry, Timber & Furniture' },
   drawings: { ar: 'المخططات الهندسية', en: 'Drawings' },
@@ -126,6 +127,7 @@ export const DEFAULT_TAB_LABELS: Record<TabId, { ar: string; en: string }> = {
   contractors: { ar: 'دليل المهندسين', en: 'Directory' },
   search: { ar: 'أسعار السوق والمصانع', en: 'Market & Factories' },
   geology: { ar: 'الجيولوجيا والمناخ والمساعد', en: 'Geology, Climate & AI' },
+  reports: { ar: 'التقارير', en: 'Reports' },
   security: { ar: 'الأمان وقفل الشاشة', en: 'Security & Lock' },
 };
 
@@ -606,6 +608,7 @@ export function createInitialState(): AppState {
     items: DEFAULT_ITEMS,
     contractors: DEFAULT_CONTRACTORS,
     woodItems: DEFAULT_WOOD_TIMBER_ITEMS,
+    floorPlans: [],
     security: createInitialSecurityState(),
     settings: {
       lang: 'ar',
@@ -623,12 +626,13 @@ export function createInitialState(): AppState {
       stampData: '',
       messengerQrData: '',
       tabLabels: {},
+      hiddenTabs: [],
       reminderEnabled: true,
       reminderNextAt: now + SIX_HOURS_MS,
       reminderSound: true,
       reminderBrowserNotif: false,
       contractAlertsEnabled: true,
-      themePreset: 'architectural_crimson',
+      themePreset: 'twilight_horizon',
       cloudBackupEmail: 'Loai171@gmail.com',
       lastCloudSyncAt: null,
       lastCloudSyncFileName: '',

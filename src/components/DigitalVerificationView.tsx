@@ -472,8 +472,8 @@ export const DigitalVerificationView: React.FC<DigitalVerificationViewProps> = (
               {/* Letterhead */}
               <div className="blueprint-bg text-white px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/15">
                 <div className="flex items-center gap-3.5">
-                  <div className="logo-badge rounded-xl p-2 shrink-0">
-                    <img src={logoSrc} alt={s.br} className="h-12 w-auto object-contain" />
+                  <div className="logo-badge w-14 h-14 sm:w-16 sm:h-16 rounded-full p-1.5 flex items-center justify-center shrink-0 overflow-hidden ring-2 ring-white/30">
+                    <img src={logoSrc} alt={s.br} className="w-full h-full object-contain rounded-full" />
                   </div>
                   <div>
                     <h1 dir="ltr" className="text-lg font-black tracking-tight">{s.br}</h1>
@@ -664,8 +664,8 @@ export const DigitalVerificationView: React.FC<DigitalVerificationViewProps> = (
               {/* Letterhead */}
               <div className="blueprint-bg text-white px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/15">
                 <div className="flex items-center gap-3.5">
-                  <div className="logo-badge rounded-xl p-2 shrink-0">
-                    <img src={logoSrc} alt={s.br} className="h-12 w-auto object-contain" />
+                  <div className="logo-badge w-14 h-14 sm:w-16 sm:h-16 rounded-full p-1.5 flex items-center justify-center shrink-0 overflow-hidden ring-2 ring-white/30">
+                    <img src={logoSrc} alt={s.br} className="w-full h-full object-contain rounded-full" />
                   </div>
                   <div>
                     <h1 dir="ltr" className="text-lg font-black tracking-tight">{s.br}</h1>

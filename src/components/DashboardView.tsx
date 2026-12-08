@@ -4,22 +4,19 @@ import {
   ArrowUpRight,
   BarChart3,
   BellRing,
-  BookOpen,
   Bot,
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
-  Clock,
   Compass,
   Droplets,
-  FileText,
+  FileBarChart2,
+  FileSpreadsheet,
   FolderKanban,
-  Hammer,
   HardHat,
   Layers,
   Loader2,
   MapPin,
-  Palette,
   Plus,
   Receipt,
   RefreshCw,
@@ -43,8 +40,10 @@ import {
 import { GEOLOGY_ZONES } from '../data/defaults';
 import type { AppState, ClimateTelemetry, TabId } from '../types';
 import {
+  analyzeBoqCostVariance,
   analyzeItemPriceVariance,
   buildFinancialHealthData,
+  buildSiteQualityMetrics,
   calculateProjectFinancials,
   evaluateConcreteClimateRisk,
   evaluateContractorAlerts,
@@ -53,6 +52,7 @@ import {
   formatEGP,
   formatLiveDuration,
   getEgyptDateISO,
+  matchPurchaseActualPrice,
   purchaseTotal,
 } from '../utils/calculations';
 import { AccountingCycleBar } from './AccountingCycleBar';
@@ -62,8 +62,6 @@ interface DashboardViewProps {
   state: AppState;
   nowMs: number;
   onNavigate: (tab: TabId) => void;
-  onOpenCloudSync: () => void;
-  onOpenBooklet: () => void;
   onTriggerReminder: () => void;
 }
 
@@ -71,8 +69,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   state,
   nowMs,
   onNavigate,
-  onOpenCloudSync,
-  onOpenBooklet,
   onTriggerReminder,
 }) => {
   const { settings, projects, drawings, siteLogs, expenses, payments, purchases, attendance, workers, shifts } =
@@ -110,19 +106,48 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const activeProjects = projects.filter((p) => p.status === 'active');
   const priceVarianceAlerts = useMemo(
     () =>
-      state.items.filter(
-        (it) =>
+      state.items.filter((it) => {
+        const hasMarketAlert =
           typeof it.marketPrice === 'number' &&
           it.marketPrice > 0 &&
-          analyzeItemPriceVariance(it.price, it.marketPrice, 10).severity === 'critical'
-      ),
-    [state.items]
+          analyzeItemPriceVariance(it.price, it.marketPrice, 10).severity === 'critical';
+        const effectiveMarket =
+          typeof it.marketPrice === 'number' && it.marketPrice > 0 ? it.marketPrice : it.price;
+        const matched = matchPurchaseActualPrice(it, purchases);
+        const effectiveActual =
+          typeof it.actualPrice === 'number' && it.actualPrice > 0
+            ? it.actualPrice
+            : matched !== null
+              ? matched
+              : it.price;
+        const qty = typeof it.estimatedQty === 'number' && it.estimatedQty > 0 ? it.estimatedQty : 1;
+        const hasBoqAlert = analyzeBoqCostVariance(effectiveMarket, effectiveActual, qty, 10).exceedsThreshold;
+        return hasMarketAlert || hasBoqAlert;
+      }),
+    [state.items, purchases]
   );
 
   const contractorAlerts = useMemo(
     () => evaluateContractorAlerts(state.contractors, getEgyptDateISO()),
     [state.contractors]
   );
+
+  const siteQuality = useMemo(
+    () => buildSiteQualityMetrics(siteLogs, drawings, state.contractors, getEgyptDateISO()),
+    [siteLogs, drawings, state.contractors]
+  );
+
+  const avgPortfolioProgress = useMemo(() => {
+    if (projects.length === 0) return 0;
+    const sum = projects.reduce((acc, p) => acc + Math.max(0, Math.min(100, Number(p.progress) || 0)), 0);
+    return Math.round(sum / projects.length);
+  }, [projects]);
+
+  const boqStabilityPct = useMemo(() => {
+    if (state.items.length === 0) return 100;
+    const alignedCount = state.items.length - priceVarianceAlerts.length;
+    return Math.max(0, Math.round((alignedCount / state.items.length) * 100));
+  }, [state.items.length, priceVarianceAlerts.length]);
 
   const collectionPct =
     totals.totalSpent > 0
@@ -232,7 +257,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <section className="blueprint-bg rounded-2xl p-5 sm:p-6 text-white shadow-md border border-white/10">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <p dir="ltr" className="text-xs font-bold uppercase tracking-wider text-sky-300 inline-block">
+            <p dir="ltr" className="text-xs font-bold uppercase tracking-wider text-[var(--nav-icon-accent)] inline-block">
               {settings.brandName} — {settings.brandSubtitle}
             </p>
             <div className="flex flex-wrap items-center gap-2.5 mt-1">
@@ -243,88 +268,54 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {greetingText}
               </h2>
               {activeUser && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 border border-white/15 px-2.5 py-1 text-[11px] font-bold text-sky-100">
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 border border-white/15 px-2.5 py-1 text-[11px] font-bold text-slate-100">
                   <span
                     className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: activeUser.avatarColor || '#00A3E0' }}
+                    style={{ backgroundColor: activeUser.avatarColor || 'var(--brand-gold)' }}
                   />
                   <span>{activeUser.displayName}</span>
                 </span>
               )}
             </div>
-            <p className="text-xs sm:text-sm text-[#c4cdd5] mt-1">
+            <p className="text-xs sm:text-sm text-[var(--brand-silver)] mt-1">
               {isAr
                 ? `متابعة حية لـ ${activeProjects.length} مشروع نشط • إجمالي أيام العمل بالمواقع ${totals.manDays} يوم عمل (Man-Days)`
                 : `Live oversight of ${activeProjects.length} active projects • ${totals.manDays} total site Man-Days logged`}
             </p>
           </div>
 
-          {/* Primary Quick Actions */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Streamlined Primary Quick Actions (3 clean CTAs) */}
+          <div className="grid grid-cols-1 xs:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => onNavigate('projects')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white text-[#0b2242] hover:bg-slate-100 px-3.5 py-2 text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer"
+              className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-full bg-white text-[var(--brand-navy)] hover:bg-slate-100 px-3.5 py-2 text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-4 h-4 text-[#1e4e8c]" />
+              <span className="w-6 h-6 rounded-full bg-[var(--brand-blue)]/10 text-[var(--brand-blue)] flex items-center justify-center shrink-0">
+                <Plus className="w-3.5 h-3.5" />
+              </span>
               <span>{isAr ? 'مشروع جديد' : 'New Project'}</span>
             </button>
             <button
               type="button"
               onClick={() => onNavigate('payments')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white px-3.5 py-2 text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer"
+              className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer whitespace-nowrap"
             >
-              <Receipt className="w-4 h-4" />
-              <span>{isAr ? '1. استلام دفعة / مقدم' : '1. Log Advance / Payment'}</span>
+              <span className="w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center shrink-0">
+                <Receipt className="w-3.5 h-3.5" />
+              </span>
+              <span>{isAr ? 'تسجيل دفعة / مقدم' : 'Log Payment'}</span>
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('invoice')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#2b6bb0] hover:bg-[#357bc5] text-white border border-sky-300/30 px-3.5 py-2 text-xs sm:text-sm font-extrabold transition cursor-pointer"
+              onClick={() => onNavigate('reports')}
+              data-testid="dashboard-reports-btn"
+              className="xs:col-span-2 sm:col-span-1 min-h-[42px] inline-flex items-center justify-center gap-2 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-white px-3.5 py-2 text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer whitespace-nowrap"
             >
-              <FileText className="w-4 h-4" />
-              <span>{isAr ? 'فاتورة / مستخلص A4' : 'A4 Invoice'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('specs')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#BA1A24] hover:bg-[#9E131C] text-white px-3.5 py-2 text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer"
-            >
-              <Palette className="w-4 h-4 text-amber-300" />
-              <span>{isAr ? 'مكتبة الألوان والتشطيبات والكهرباء' : 'Colors & Electrical'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('woodwork')}
-              data-testid="dashboard-woodwork-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white px-3.5 py-2 text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer"
-            >
-              <Hammer className="w-4 h-4 text-amber-200" />
-              <span>{isAr ? 'النجارة والأخشاب والأثاث' : 'Timber & Furniture'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('geology')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0b2242] px-3.5 py-2 text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer"
-            >
-              <Compass className="w-4 h-4" />
-              <span>{isAr ? 'الجيولوجيا والمناخ والمساعد' : 'Geology & AI'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenBooklet}
-              data-testid="open-booklet-dashboard-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/14 hover:bg-white/24 text-white border border-white/20 px-3.5 py-2 text-xs sm:text-sm font-extrabold transition cursor-pointer"
-            >
-              <BookOpen className="w-4 h-4 text-amber-300" />
-              <span>{isAr ? 'كتيب دليل النظام' : 'System Booklet'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenCloudSync}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 px-3.5 py-2 text-xs sm:text-sm font-bold transition cursor-pointer"
-            >
-              <span>{isAr ? 'مزامنة سحابية' : 'Cloud Backup'}</span>
+              <span className="w-6 h-6 rounded-full bg-white/20 text-amber-100 flex items-center justify-center shrink-0">
+                <FileBarChart2 className="w-3.5 h-3.5" />
+              </span>
+              <span>{isAr ? 'التقارير الشاملة' : 'Reports'}</span>
             </button>
           </div>
         </div>
@@ -335,11 +326,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={onTriggerReminder}
-          className="text-start rounded-xl bg-white border border-amber-200 p-4 shadow-sm hover:border-amber-400 transition flex items-start justify-between gap-3 cursor-pointer"
+          className="text-start rounded-2xl bg-white border border-amber-200 p-4 shadow-sm hover:border-amber-400 transition flex items-start justify-between gap-3 cursor-pointer"
         >
           <div>
             <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-700">
-              <BellRing className="w-4 h-4" />
               <span>{isAr ? 'تنبيه المنصرفات (كل 6 ساعات)' : '6-Hour Expense Reminder'}</span>
             </div>
             <div className="text-xl font-black text-[#0b2242] mt-1 tabular-nums">
@@ -353,19 +343,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {isAr ? 'اضغط لتسجيل المنصرفات اليومية الآن' : 'Click to log daily expenses now'}
             </p>
           </div>
-          <span className="rounded-lg bg-amber-50 p-2 text-amber-600 shrink-0">
-            <Clock className="w-5 h-5" />
+          <span className="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <BellRing className="w-5 h-5" />
           </span>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('purchases')}
-          className="text-start rounded-xl bg-white border border-rose-200 p-4 shadow-sm hover:border-rose-400 transition flex items-start justify-between gap-3 cursor-pointer"
+          className="text-start rounded-2xl bg-white border border-rose-200 p-4 shadow-sm hover:border-rose-400 transition flex items-start justify-between gap-3 cursor-pointer"
         >
           <div>
             <div className="flex items-center gap-1.5 text-xs font-extrabold text-rose-700">
-              <AlertTriangle className="w-4 h-4" />
               <span>{isAr ? 'مشتريات آجلة غير مسددة' : 'Unpaid Purchases'}</span>
             </div>
             <div className="text-xl font-black text-[#0b2242] mt-1 tabular-nums">
@@ -377,7 +366,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 : `${unpaidPurchases.length} supplier orders pending payment`}
             </p>
           </div>
-          <span className="rounded-lg bg-rose-50 p-2 text-rose-600 shrink-0">
+          <span className="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
             <ShoppingCart className="w-5 h-5" />
           </span>
         </button>
@@ -385,11 +374,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('site')}
-          className="text-start rounded-xl bg-white border border-sky-200 p-4 shadow-sm hover:border-sky-400 transition flex items-start justify-between gap-3 cursor-pointer"
+          className="text-start rounded-2xl bg-white border border-sky-200 p-4 shadow-sm hover:border-sky-400 transition flex items-start justify-between gap-3 cursor-pointer"
         >
           <div>
             <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#1e4e8c]">
-              <ClipboardCheck className="w-4 h-4" />
               <span>{isAr ? 'مخططات وطلبات استلام WIR' : 'Pending Drawings & WIR'}</span>
             </div>
             <div className="text-xl font-black text-[#0b2242] mt-1 tabular-nums">
@@ -401,8 +389,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 : `${pendingDrawings} drawings in review • ${openSiteLogs} open WIR/RFI`}
             </p>
           </div>
-          <span className="rounded-lg bg-sky-50 p-2 text-[#1e4e8c] shrink-0">
-            <Layers className="w-5 h-5" />
+          <span className="w-10 h-10 rounded-full bg-sky-100 text-[#1e4e8c] flex items-center justify-center shrink-0">
+            <ClipboardCheck className="w-5 h-5" />
           </span>
         </button>
       </section>
@@ -465,64 +453,232 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </button>
       )}
 
-      {/* 6 Executive KPIs */}
-      <section className="grid grid-cols-2 lg:grid-cols-6 gap-3">
+      {/* 6 Executive Contracting KPI Cards */}
+      <section className="grid grid-cols-2 lg:grid-cols-6 gap-3" data-testid="dashboard-kpis-section">
         {[
           {
             label: isAr ? 'إجمالي الميزانيات' : 'Total Budgets',
             value: formatEGP(totalBudget, lang),
+            sub: isAr ? `${activeProjects.length} مشروع نشط` : `${activeProjects.length} active`,
             icon: FolderKanban,
             accent: 'text-[#0b2242] bg-slate-100',
+            tab: 'projects' as TabId,
           },
           {
             label: isAr ? 'الدفعيات المستلمة' : 'Payments Received',
             value: formatEGP(totals.paymentsReceived, lang),
+            sub: isAr ? `تحصيل ${collectionPct}%` : `${collectionPct}% coverage`,
             icon: Receipt,
             accent: 'text-emerald-700 bg-emerald-50',
+            tab: 'payments' as TabId,
           },
           {
             label: isAr ? 'إجمالي المنصرف الفعلي' : 'Total Actual Spend',
             value: formatEGP(totals.totalSpent, lang),
+            sub: isAr ? `${totals.budgetUsedPct}% من الميزانية` : `${totals.budgetUsedPct}% of budget`,
             icon: Wallet,
             accent: 'text-rose-700 bg-rose-50',
+            tab: 'expenses' as TabId,
           },
           {
             label: isAr ? 'صافي التدفق المالي' : 'Net Cashflow',
             value: formatEGP(totals.netBalance, lang),
+            sub: totals.netBalance >= 0 ? (isAr ? 'رصيد موجب' : 'Positive net') : (isAr ? 'عجز نقدي' : 'Cash deficit'),
             icon: TrendingUp,
             accent: totals.netBalance >= 0 ? 'text-emerald-700 bg-emerald-50' : 'text-rose-700 bg-rose-50',
+            tab: 'reports' as TabId,
           },
           {
             label: isAr ? 'أجور العمالة' : 'Labor Wages',
             value: formatEGP(totals.labor, lang),
+            sub: isAr ? `${totals.manDays} يوم عمل` : `${totals.manDays} man-days`,
             icon: HardHat,
             accent: 'text-[#1e4e8c] bg-sky-50',
+            tab: 'labor' as TabId,
           },
           {
-            label: isAr ? 'أيام العمل (Man-Days)' : 'Site Man-Days',
-            value: `${totals.manDays}`,
+            label: isAr ? 'متوسط الإنجاز والجودة' : 'Progress & QA',
+            value: `${avgPortfolioProgress}%`,
+            sub: isAr ? `اعتماد WIR ${siteQuality.wirApprovalPct}%` : `WIR ${siteQuality.wirApprovalPct}%`,
             icon: CheckCircle2,
             accent: 'text-indigo-700 bg-indigo-50',
+            tab: 'site' as TabId,
           },
         ].map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <div
+            <button
               key={kpi.label}
-              className="rounded-xl bg-white border border-slate-200/90 p-3.5 shadow-sm flex flex-col justify-between"
+              type="button"
+              onClick={() => onNavigate(kpi.tab)}
+              className="text-start rounded-2xl bg-white border border-slate-200/90 hover:border-[#2b6bb0] p-3.5 shadow-sm flex flex-col justify-between transition cursor-pointer"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-500">{kpi.label}</span>
-                <span className={`rounded-lg p-1.5 ${kpi.accent}`}>
-                  <Icon className="w-3.5 h-3.5" />
+              <div className="flex items-center justify-between gap-2 w-full">
+                <span className="text-[11px] font-bold text-slate-500 leading-tight">{kpi.label}</span>
+                <span className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${kpi.accent}`}>
+                  <Icon className="w-4 h-4" />
                 </span>
               </div>
               <div className="text-base sm:text-lg font-black text-[#0b2242] mt-2 tabular-nums">
                 {kpi.value}
               </div>
-            </div>
+              <div className="text-[11px] font-semibold text-slate-500 mt-0.5 tabular-nums">
+                {kpi.sub}
+              </div>
+            </button>
           );
         })}
+      </section>
+
+      {/* Interactive Administrative & Contracting Forms Matrix */}
+      <section
+        data-testid="dashboard-admin-forms"
+        className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-start gap-2.5">
+            <span className="w-9 h-9 rounded-full bg-amber-100 text-[var(--accent-primary)] flex items-center justify-center shrink-0 mt-0.5">
+              <ClipboardCheck className="w-4 h-4" />
+            </span>
+            <div>
+              <h3 className="text-base sm:text-lg font-black text-[#0b2242]">
+                {isAr
+                  ? 'النماذج الإدارية والهندسية التفاعلية للمقاولات'
+                  : 'Interactive Contracting & Site Administration Templates'}
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {isAr
+                  ? 'نماذج عمل مباشرة لإدارة المواقع، طلبات الاستلام، المستخلصات الصفرية، المشتريات، كشوف العمالة، وتحليل البنود'
+                  : 'Direct operational templates for site inspection forms, vouchers, zero-tax certificates, procurement, payroll, and BOQ sheets'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('reports')}
+            className="min-h-[40px] inline-flex items-center gap-2 rounded-full bg-[#0b2242] hover:bg-[#1e4e8c] text-white px-3.5 py-2 text-xs font-extrabold cursor-pointer transition whitespace-nowrap"
+          >
+            <span className="w-6 h-6 rounded-full bg-white/15 text-amber-300 flex items-center justify-center shrink-0">
+              <FileBarChart2 className="w-3.5 h-3.5" />
+            </span>
+            <span>{isAr ? 'فتح حزمة التقارير الكاملة (8 أقسام)' : 'Open All 8 Report Suites'}</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          {[
+            {
+              code: 'FRM-SITE-01',
+              title: isAr ? 'نموذج طلب فحص واستلام أعمال (WIR / RFI / NCR)' : 'Work Inspection & RFI / NCR Form',
+              desc: isAr
+                ? `تسجيل استلامات مراحل المقاولات واعتماد المخططات (${siteLogs.length} سجل · ${drawings.length} مخطط)`
+                : `Log contracting phase inspections & drawings (${siteLogs.length} logs · ${drawings.length} dwgs)`,
+              metric: isAr ? `نسبة اعتماد WIR: ${siteQuality.wirApprovalPct}%` : `WIR Pass: ${siteQuality.wirApprovalPct}%`,
+              actionLabel: isAr ? 'فتح نموذج الاستلام' : 'Open Form',
+              icon: ClipboardCheck,
+              circleClass: 'bg-sky-100 text-[#1e4e8c]',
+              tab: 'site' as TabId,
+            },
+            {
+              code: 'FRM-FIN-02',
+              title: isAr ? 'نموذج سند قبض ومطالبة مستخلص عميل' : 'Client Payment Voucher & Claim Sheet',
+              desc: isAr
+                ? `إصدار سندات قبض رقمية موثقة بالدفعات المقدمة والمستخلصات (${payments.length} سند)`
+                : `Issue verified digital receipt vouchers for advance & progress claims (${payments.length})`,
+              metric: formatEGP(totals.paymentsReceived, lang),
+              actionLabel: isAr ? 'إصدار سند قبض' : 'Issue Voucher',
+              icon: Receipt,
+              circleClass: 'bg-emerald-100 text-emerald-700',
+              tab: 'payments' as TabId,
+            },
+            {
+              code: 'FRM-INV-03',
+              title: isAr ? 'نموذج فاتورة ومستخلص أعمال (0% ضريبة)' : 'Zero-Tax Contractor Invoice & Certificate',
+              desc: isAr
+                ? `إعداد مستخلصات وبيانات أسعار رسمية بختم وتوقيع الشركة (${state.savedInvoices.length} مستند)`
+                : `Prepare stamped contractor certificates & quotations (${state.savedInvoices.length} docs)`,
+              metric: isAr ? 'إجمالي خالي من الضرائب 0%' : 'Strict 0% Tax',
+              actionLabel: isAr ? 'فتح نموذج المستخلص' : 'Open Certificate',
+              icon: FileBarChart2,
+              circleClass: 'bg-rose-100 text-[#BA1A24]',
+              tab: 'invoice' as TabId,
+            },
+            {
+              code: 'FRM-PRC-04',
+              title: isAr ? 'نموذج أمر توريد خامات ومتابعة الموردين' : 'Material Purchase Order & Supplier Ledger',
+              desc: isAr
+                ? `متابعة توريدات الحديد والأسمنت والخرسانة والفواتير الآجلة (${purchases.length} أمر)`
+                : `Track steel, cement, concrete deliveries & supplier payables (${purchases.length})`,
+              metric: unpaidTotal > 0 ? (isAr ? `آجل: ${formatEGP(unpaidTotal, lang)}` : `Due: ${formatEGP(unpaidTotal, lang)}`) : (isAr ? 'مسدد بالكامل' : 'All Paid'),
+              actionLabel: isAr ? 'فتح سجل التوريدات' : 'Open Orders',
+              icon: ShoppingCart,
+              circleClass: 'bg-amber-100 text-amber-700',
+              tab: 'purchases' as TabId,
+            },
+            {
+              code: 'FRM-HR-05',
+              title: isAr ? 'نموذج كشف حضور الورديات وأجور الموقع' : 'Site Shift Attendance & Payroll Sheet',
+              desc: isAr
+                ? `تسجيل يوميات الصنايعية والورديات والساعات الإضافية (${workers.length} عامل)`
+                : `Record daily workforce attendance, shifts & 1.5x overtime (${workers.length} crew)`,
+              metric: isAr ? `${totals.manDays} يوم عمل · ${formatEGP(totals.labor, lang)}` : `${totals.manDays} man-days`,
+              actionLabel: isAr ? 'فتح كشف العمالة' : 'Open Payroll',
+              icon: HardHat,
+              circleClass: 'bg-indigo-100 text-indigo-700',
+              tab: 'labor' as TabId,
+            },
+            {
+              code: 'FRM-BOQ-06',
+              title: isAr ? 'نموذج تحليل تكاليف البنود وفروقات >10%' : 'BOQ Cost & >10% Variance Audit Sheet',
+              desc: isAr
+                ? `مقارنة أسعار السوق بالسعر الفعلي لكل بند ورصد التجاوزات (${state.items.length} بند)`
+                : `Compare recorded market rates vs actual unit prices (${state.items.length} items)`,
+              metric:
+                priceVarianceAlerts.length > 0
+                  ? isAr
+                    ? `${priceVarianceAlerts.length} بند متجاوز >10%`
+                    : `${priceVarianceAlerts.length} >10% alerts`
+                  : isAr
+                    ? `استقرار الأسعار ${boqStabilityPct}%`
+                    : `Stability ${boqStabilityPct}%`,
+              actionLabel: isAr ? 'مراجعة جدول البنود' : 'Audit BOQ',
+              icon: FileSpreadsheet,
+              circleClass: 'bg-sky-100 text-[#0b2242]',
+              tab: 'items' as TabId,
+            },
+          ].map((tpl) => {
+            const Icon = tpl.icon;
+            return (
+              <button
+                key={tpl.code}
+                type="button"
+                onClick={() => onNavigate(tpl.tab)}
+                data-testid={`admin-template-${tpl.code}`}
+                className="text-start rounded-2xl border border-slate-200 bg-slate-50/75 hover:bg-white hover:border-[#2b6bb0] p-3.5 transition flex flex-col justify-between gap-2.5 cursor-pointer"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-500">
+                    <span className="font-mono tabular-nums text-[#1e4e8c]">{tpl.code}</span>
+                    <span className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${tpl.circleClass}`}>
+                      <Icon className="w-4 h-4" />
+                    </span>
+                  </div>
+                  <div className="font-black text-sm text-[#0b2242] leading-snug">{tpl.title}</div>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">{tpl.desc}</p>
+                </div>
+                <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-2 w-full">
+                  <span className="text-[11px] font-black text-[#0b2242] tabular-nums truncate">
+                    {tpl.metric}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#1e4e8c] shrink-0 whitespace-nowrap">
+                    <span>{tpl.actionLabel}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </section>
 
       {/* Interactive 5-Step Project Accounting Cycle Bar */}
@@ -531,22 +687,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Financial Health (Recharts Income vs Expenses Bar Chart) */}
       <section
         data-testid="financial-health-section"
-        className="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm space-y-4"
+        className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base sm:text-lg font-black text-[#0b2242] flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-[#1e4e8c]" />
-              <span>{isAr ? 'الصحة المالية للمشروعات (Financial Health)' : 'Financial Health'}</span>
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {isAr
-                ? 'مقارنة إجمالي دخل المشروعات (الدفعيات المستلمة) مقابل إجمالي المصروفات (المشتريات والعمالة والمنصرفات)'
-                : 'Bar chart comparing total project income (payments received) versus total expenses (purchases, labor & ops)'}
-            </p>
+          <div className="flex items-start gap-2.5">
+            <span className="w-9 h-9 rounded-full bg-sky-100 text-[#1e4e8c] flex items-center justify-center shrink-0 mt-0.5">
+              <BarChart3 className="w-4 h-4" />
+            </span>
+            <div>
+              <h3 className="text-base sm:text-lg font-black text-[#0b2242]">
+                {isAr ? 'الصحة المالية للمشروعات (Financial Health)' : 'Financial Health'}
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {isAr
+                  ? 'مقارنة إجمالي دخل المشروعات (الدفعيات المستلمة) مقابل إجمالي المصروفات (المشتريات والعمالة والمنصرفات)'
+                  : 'Bar chart comparing total project income (payments received) versus total expenses (purchases, labor & ops)'}
+              </p>
+            </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
             <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5">
               <div className="text-[10px] font-bold text-emerald-700">
                 {isAr ? 'إجمالي الدخل' : 'Total Income'}
@@ -652,23 +812,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Interactive Soil, Geology & Climate Guidance Board (Hidden from top menu, accessible interactively on Dashboard) */}
       <section
         data-testid="dashboard-geology-widget"
-        className="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm space-y-4"
+        className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base sm:text-lg font-black text-[#0b2242] flex items-center gap-2">
-              <Compass className="w-5 h-5 text-[#1e4e8c]" />
-              <span>
+          <div className="flex items-start gap-2.5">
+            <span className="w-9 h-9 rounded-full bg-sky-100 text-[#1e4e8c] flex items-center justify-center shrink-0 mt-0.5">
+              <Compass className="w-4 h-4" />
+            </span>
+            <div>
+              <h3 className="text-base sm:text-lg font-black text-[#0b2242]">
                 {isAr
                   ? 'لوحة الجيولوجيا والتربة الإرشادية التفاعلية'
                   : 'Interactive Geology, Soil & Site Guidance Board'}
-              </span>
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {isAr
-                ? 'استعرض خصائص التربة، قدرة التحمل، المياه الجوفية، نوع الأساسات والأسمنت، ومؤشر أمان الصب لحظياً دون ازدحام القائمة'
-                : 'Explore soil formation, bearing capacity, water table, cement/foundation specs & live concreting safety'}
-            </p>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {isAr
+                  ? 'استعرض خصائص التربة، قدرة التحمل، المياه الجوفية، نوع الأساسات والأسمنت، ومؤشر أمان الصب لحظياً دون ازدحام القائمة'
+                  : 'Explore soil formation, bearing capacity, water table, cement/foundation specs & live concreting safety'}
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

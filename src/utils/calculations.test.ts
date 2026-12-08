@@ -2,21 +2,33 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addDaysISO,
+  analyzeBoqCostVariance,
   analyzeItemPriceVariance,
   attendanceCost,
   buildExpenseAnalytics,
   buildFinancialHealthData,
+  buildMonthlyLedgerReport,
+  buildPaymentStageReport,
+  buildSiteQualityMetrics,
   calculateInvoiceSubtotal,
   calculateProjectFinancials,
   evaluateConcreteClimateRisk,
   evaluateContractorAlerts,
   evaluateProjectPerformance,
+  formatCompactNumber,
   formatCountdown,
   formatLiveDuration,
   getNextSequenceCode,
+  matchPurchaseActualPrice,
   numberToWordsEGP,
   purchaseTotal,
 } from './calculations';
+import {
+  calculateFloorPlanMetrics,
+  createFloorPlanFromPreset,
+  FLOOR_PLAN_CATALOG,
+  FLOOR_PLAN_COLOR_SWATCHES,
+} from '../data/floorPlanTemplates';
 
 test('calculateInvoiceSubtotal sums quantities * prices strictly with ZERO tax', () => {
   const subtotal = calculateInvoiceSubtotal([
@@ -339,5 +351,169 @@ test('evaluateContractorAlerts and addDaysISO track expired, critical, upcoming,
   assert.equal(summary.worstSeverityByContractor['c4'], undefined);
 });
 
+test('analyzeBoqCostVariance flags variances strictly exceeding 10% and calculates total BOQ diffs', () => {
+  // Actual 1150 vs Market 1000 across qty 10 -> +15% (+1500 overrun), exceeds 10%
+  const overrun = analyzeBoqCostVariance(1000, 1150, 10, 10);
+  assert.equal(overrun.status, 'overrun');
+  assert.equal(overrun.severity, 'critical');
+  assert.equal(overrun.exceedsThreshold, true);
+  assert.equal(overrun.variancePct, 15);
+  assert.equal(overrun.marketTotal, 10000);
+  assert.equal(overrun.actualTotal, 11500);
+  assert.equal(overrun.totalDiff, 1500);
 
+  // Boundary: exactly 10% does NOT exceed 10% -> warning
+  const boundary = analyzeBoqCostVariance(1000, 1100, 5, 10);
+  assert.equal(boundary.exceedsThreshold, false);
+  assert.equal(boundary.severity, 'warning');
+  assert.equal(boundary.variancePct, 10);
+
+  // Saving > 10%: Actual 850 vs Market 1000 -> -15%, exceedsThreshold = true
+  const saving = analyzeBoqCostVariance(1000, 850, 4, 10);
+  assert.equal(saving.status, 'saving');
+  assert.equal(saving.exceedsThreshold, true);
+  assert.equal(saving.severity, 'critical');
+  assert.equal(saving.totalDiff, -600);
+
+  // Aligned within 2%
+  const aligned = analyzeBoqCostVariance(1000, 1020, 2, 10);
+  assert.equal(aligned.exceedsThreshold, false);
+  assert.equal(aligned.severity, 'aligned');
+});
+
+test('matchPurchaseActualPrice extracts latest matching purchase unitPrice accurately', () => {
+  const matched = matchPurchaseActualPrice(
+    { nameAr: 'حديد تسليح عز (أطوال ولفائف — B500DWR)', nameEn: 'Ezz Steel Rebar (B500DWR)' },
+    [
+      {
+        id: 'pu1',
+        projectId: 'p1',
+        category: 'steel',
+        itemName: 'حديد تسليح عز',
+        supplier: 'El Ezz',
+        unit: 'طن',
+        qty: 3,
+        unitPrice: 42500,
+        date: '2026-12-01',
+        paid: true,
+        createdAt: 200,
+      },
+      {
+        id: 'pu0',
+        projectId: 'p1',
+        category: 'steel',
+        itemName: 'حديد تسليح عز',
+        supplier: 'El Ezz',
+        unit: 'طن',
+        qty: 2,
+        unitPrice: 39000,
+        date: '2026-11-15',
+        paid: true,
+        createdAt: 100,
+      },
+    ]
+  );
+  assert.equal(matched, 42500);
+});
+
+test('formatCompactNumber and report builders summarize monthly ledger, payment stages & site QA accurately', () => {
+  assert.equal(formatCompactNumber(1_450_000), '1.45M');
+  assert.equal(formatCompactNumber(42_500), '42.5K');
+  assert.equal(formatCompactNumber(850), '850');
+
+  const ledger = buildMonthlyLedgerReport(
+    [{ id: 'pu1', projectId: 'p1', category: 'steel', itemName: 'Steel', supplier: 'Ezz', unit: 'Ton', qty: 1, unitPrice: 30000, date: '2026-11-10', paid: true, createdAt: 1 }],
+    [{ id: 'a1', date: '2026-11-11', projectId: 'p1', workerId: 'w1', shiftId: 's1', present: true, hours: 8, overtimeHours: 0 }],
+    [{ id: 'w1', name: 'Ali', trade: 'Mason', phone: '', dailyRate: 500, defaultShiftId: 's1' }],
+    [{ id: 's1', nameAr: 'نهاري', nameEn: 'Day', startTime: '08:00', endTime: '16:00', hours: 8, premiumPct: 0 }],
+    [{ id: 'e1', projectId: 'p1', type: 'operational', subCategory: 'fuel', title: 'Fuel', amount: 1500, date: '2026-12-01', method: 'cash', createdAt: 1 }],
+    [
+      { id: 'pay1', voucherNo: 'RV-1', projectId: 'p1', paymentStage: 'advance', payer: 'Client', amount: 100000, date: '2026-11-05', method: 'Bank', receiptData: '', receiptName: '', receiptType: '', createdAt: 1 },
+      { id: 'pay2', voucherNo: 'RV-2', projectId: 'p1', paymentStage: 'progress', payer: 'Client', amount: 50000, date: '2026-12-05', method: 'InstaPay', receiptData: '', receiptName: '', receiptType: '', createdAt: 2 },
+    ]
+  );
+
+  assert.equal(ledger.length, 2);
+  assert.equal(ledger[0]?.month, '2026-12');
+  assert.equal(ledger[0]?.income, 50000);
+  assert.equal(ledger[0]?.expenses, 1500);
+  assert.equal(ledger[1]?.month, '2026-11');
+  assert.equal(ledger[1]?.purchases, 30000);
+  assert.equal(ledger[1]?.labor, 500);
+  assert.equal(ledger[1]?.netCashflow, 69500);
+
+  const stageReport = buildPaymentStageReport([
+    { id: 'pay1', voucherNo: 'RV-1', projectId: 'p1', paymentStage: 'advance', payer: 'Client', amount: 100000, date: '2026-11-05', method: 'Bank', receiptData: '', receiptName: '', receiptType: '', createdAt: 1 },
+    { id: 'pay2', voucherNo: 'RV-2', projectId: 'p1', paymentStage: 'progress', payer: 'Client', amount: 50000, date: '2026-12-05', method: 'InstaPay', receiptData: '', receiptName: '', receiptType: '', createdAt: 2 },
+  ]);
+  assert.equal(stageReport.totalReceived, 150000);
+  assert.equal(stageReport.byStage.find((s) => s.stage === 'advance')?.count, 1);
+
+  const siteMetrics = buildSiteQualityMetrics(
+    [
+      { id: 'sl1', projectId: 'p1', type: 'wir', phase: 'structure', refNo: 'WIR-1', title: 'Slab', date: '2026-12-01', status: 'approved', createdAt: 1 },
+      { id: 'sl2', projectId: 'p1', type: 'ncr', phase: 'masonry', refNo: 'NCR-1', title: 'Crack', date: '2026-12-02', status: 'open', createdAt: 2 },
+    ],
+    [
+      { id: 'd1', projectId: 'p1', title: 'Arch 01', code: 'A-101', rev: '0', discipline: 'arch', status: 'approved', date: '2026-12-01', createdAt: 1 },
+      { id: 'd2', projectId: 'p1', title: 'Str 01', code: 'S-101', rev: '0', discipline: 'str', status: 'review', date: '2026-12-01', createdAt: 2 },
+    ],
+    [],
+    '2026-12-08'
+  );
+  assert.equal(siteMetrics.wirApprovalPct, 100);
+  assert.equal(siteMetrics.ncrClosurePct, 0);
+  assert.equal(siteMetrics.drawingsApprovedPct, 50);
+});
+
+test('floor plan presets and metric calculator compute room areas, wall lengths, and net wall surfaces accurately', () => {
+  const apt = createFloorPlanFromPreset('apartment', 'ar');
+  const house = createFloorPlanFromPreset('house', 'ar');
+  const office = createFloorPlanFromPreset('office', 'en');
+  const blank = createFloorPlanFromPreset('blank', 'ar');
+
+  assert.ok(apt.elements.some((e) => e.category === 'room'));
+  assert.ok(apt.elements.some((e) => e.category === 'wall'));
+  assert.ok(apt.elements.some((e) => e.category === 'door'));
+  assert.ok(apt.elements.some((e) => e.category === 'window'));
+  assert.ok(apt.elements.some((e) => e.category === 'network'));
+  assert.ok(apt.elements.some((e) => e.category === 'furniture'));
+  assert.ok(house.elements.length > 10);
+  assert.ok(office.elements.some((e) => e.kind === 'director_office'));
+  assert.equal(blank.elements.length, 0);
+
+  const metrics = calculateFloorPlanMetrics(apt);
+  assert.ok(metrics.totalRoomAreaM2 > 100, `Expected > 100 m², got ${metrics.totalRoomAreaM2}`);
+  assert.ok(metrics.totalWallLengthM > 30, `Expected > 30 m walls, got ${metrics.totalWallLengthM}`);
+  assert.ok(metrics.netWallSurfaceM2 < metrics.grossWallSurfaceM2);
+  assert.ok(FLOOR_PLAN_CATALOG.length >= 25);
+  assert.ok(FLOOR_PLAN_COLOR_SWATCHES.length >= 16);
+});
+
+test('sanitizePdfFilename and computePdfPageSlices calculate multi-page A4 pagination cleanly', async () => {
+  const { sanitizePdfFilename, computePdfPageSlices } = await import('./pdfExport');
+  assert.equal(sanitizePdfFilename('PEC-2026/001: فاتورة?'), 'PEC-2026_001_فاتورة.pdf');
+  assert.equal(sanitizePdfFilename('report.PDF'), 'report.PDF');
+  assert.equal(sanitizePdfFilename(''), 'document.pdf');
+
+  // Single portrait page (square 1000x1000 fits inside 194x281mm usable A4 area)
+  const single = computePdfPageSlices(1000, 1000, 'portrait', 8);
+  assert.equal(single.length, 1);
+  assert.equal(single[0]?.sourceY, 0);
+  assert.equal(single[0]?.sourceHeight, 1000);
+  assert.equal(single[0]?.targetWidthMm, 194);
+
+  // Tall multi-page capture (1000px wide x 3500px high splits cleanly across 3 portrait A4 pages)
+  const multi = computePdfPageSlices(1000, 3500, 'portrait', 8);
+  assert.equal(multi.length, 3);
+  assert.equal(
+    multi.reduce((acc, s) => acc + s.sourceHeight, 0),
+    3500
+  );
+
+  // Landscape A4 uses 281mm usable width (297 - 16)
+  const landscape = computePdfPageSlices(1600, 900, 'landscape', 8);
+  assert.equal(landscape.length, 1);
+  assert.equal(landscape[0]?.targetWidthMm, 281);
+});
 

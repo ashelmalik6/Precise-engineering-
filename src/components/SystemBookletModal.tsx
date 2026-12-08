@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BellRing,
   BookOpen,
   CheckCircle2,
   Cloud,
   Download,
+  FileDown,
   FileText,
   Layers,
   ListChecks,
@@ -18,6 +19,7 @@ import {
 import { DEFAULT_COMPANY_LOGO } from '../data/defaults';
 import type { Lang, SystemSettings } from '../types';
 import { getEgyptDateISO } from '../utils/calculations';
+import { exportElementToPdf } from '../utils/pdfExport';
 import { MakCopyrightBadge } from './MakCopyrightBadge';
 
 interface BookletChapter {
@@ -479,11 +481,11 @@ export const BookletDocumentContent: React.FC<{
       <section className="blueprint-bg rounded-2xl p-5 sm:p-7 text-white border border-[#1e4e8c]/40 booklet-avoid-break">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="logo-badge rounded-xl p-2 shrink-0">
+            <div className="logo-badge w-14 h-14 sm:w-16 sm:h-16 rounded-full p-1.5 flex items-center justify-center shrink-0 overflow-hidden ring-2 ring-white/30">
               <img
                 src={logoSrc}
                 alt={settings.brandName}
-                className="h-12 w-auto max-w-[140px] object-contain rounded-lg"
+                className="w-full h-full object-contain rounded-full"
               />
             </div>
             <div>
@@ -941,6 +943,8 @@ export const SystemBookletModal: React.FC<SystemBookletModalProps> = ({
 }) => {
   const isAr = settings.lang === 'ar';
   const [selectedChapter, setSelectedChapter] = useState<string>('all');
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const bookletContentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -971,6 +975,25 @@ export const SystemBookletModal: React.FC<SystemBookletModalProps> = ({
         : `System booklet downloaded (${fileName})`,
       'success'
     );
+  };
+
+  const handleDownloadPdfBooklet = async () => {
+    setExportingPdf(true);
+    try {
+      const target = bookletContentRef.current || document.getElementById('print-booklet-root');
+      const fileName = `Precise_Engineering_System_Booklet_${settings.lang.toUpperCase()}_${getEgyptDateISO()}.pdf`;
+      await exportElementToPdf(target, {
+        filename: fileName,
+        orientation: 'portrait',
+        marginMm: 8,
+        scale: 1.35,
+      });
+      onToast(isAr ? `تم تحميل كتيب النظام بصيغة PDF (${fileName})` : `Downloaded ${fileName}`, 'success');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Booklet PDF export failed', 'error');
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   return (
@@ -1008,7 +1031,17 @@ export const SystemBookletModal: React.FC<SystemBookletModalProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl bg-white/12 hover:bg-white/22 border border-white/20 text-white px-3 py-2 text-xs font-extrabold cursor-pointer whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5 text-sky-300" />
-              <span>{isAr ? 'تحميل الكتيب HTML' : 'Download Booklet'}</span>
+              <span>{isAr ? 'HTML' : 'HTML'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={exportingPdf}
+              onClick={handleDownloadPdfBooklet}
+              data-testid="download-booklet-pdf-btn"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white px-3.5 py-2 text-xs font-black shadow-sm cursor-pointer whitespace-nowrap"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>{exportingPdf ? (isAr ? 'جاري الإنشاء...' : 'Generating...') : isAr ? 'حفظ PDF' : 'Save PDF'}</span>
             </button>
             <button
               type="button"
@@ -1017,7 +1050,7 @@ export const SystemBookletModal: React.FC<SystemBookletModalProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0b2242] px-3.5 py-2 text-xs font-black shadow-sm cursor-pointer whitespace-nowrap"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>{isAr ? 'طباعة / حفظ PDF' : 'Print / Save PDF'}</span>
+              <span>{isAr ? 'طباعة' : 'Print'}</span>
             </button>
             <button
               type="button"
@@ -1070,7 +1103,7 @@ export const SystemBookletModal: React.FC<SystemBookletModalProps> = ({
 
         {/* Booklet Reading Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <div className="max-w-4xl mx-auto">
+          <div ref={bookletContentRef} className="max-w-4xl mx-auto">
             <BookletDocumentContent
               settings={settings}
               activeChapterId={selectedChapter === 'all' ? undefined : selectedChapter}

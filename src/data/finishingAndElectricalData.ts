@@ -24,6 +24,91 @@ export interface ExtractedColorItem {
   isMainSystemTheme?: boolean;
 }
 
+/**
+ * Coastal Twilight & Sunrise Palette extracted directly from the attached image
+ * (/assets/aistudio/20260130_OHR.StMichaelsCornwall_EN-US0036057583_UHD_bing_ce052a82.jpg).
+ */
+export const TWILIGHT_HORIZON_PALETTE: ExtractedColorItem[] = [
+  {
+    id: 'twilight_deep_indigo',
+    nameAr: 'نيلي الغسق العميق',
+    nameEn: 'Deep Twilight Indigo',
+    hex: '#171B3D',
+    rgb: '23, 27, 61',
+    ralCode: 'RAL 5026 (Pearl Night Blue)',
+    sourceElementAr: 'السماء العليا الداكنة وظلال القلعة والصخور الساحلية',
+    sourceElementEn: 'Upper twilight sky dome and coastal silhouette shadows',
+    architecturalRoleAr: 'الأساس الهيكلي الرئيسي للشريط العلوي، العناوين، وشاشة التأمين.',
+    architecturalRoleEn: 'Primary structural dark surface for headers, heroes, and lock backdrop.',
+    isMainSystemTheme: true,
+  },
+  {
+    id: 'dusk_slate_violet',
+    nameAr: 'أردوازي بنفسجي مسائي',
+    nameEn: 'Dusk Slate Violet',
+    hex: '#353B6E',
+    rgb: '53, 59, 110',
+    ralCode: 'RAL 5000 (Violet Blue)',
+    sourceElementAr: 'نطاق السحب المتوسط وتدرجات البحر عند الشفق',
+    sourceElementEn: 'Mid-sky dusk cloud layer and twilight water tones',
+    architecturalRoleAr: 'تدرجات الأزرار الرئيسية والبطاقات التفاعلية وأيقونات التنقل.',
+    architecturalRoleEn: 'Primary interactive accents, gradient mid-stops, and active navigation icons.',
+    isMainSystemTheme: true,
+  },
+  {
+    id: 'periwinkle_tide_mist',
+    nameAr: 'ضباب المد الأزرق البنفسجي',
+    nameEn: 'Periwinkle Tide Mist',
+    hex: '#6671A8',
+    rgb: '102, 113, 168',
+    ralCode: 'NCS S 4030-R80B',
+    sourceElementAr: 'انعكاس السماء فوق الرمال المبتلة في المقدمة',
+    sourceElementEn: 'Luminous wet sand tidal reflection in foreground',
+    architecturalRoleAr: 'حدود ناعمة وحلقات تركيز بصرية وتدرجات خلفية هادئة.',
+    architecturalRoleEn: 'Soft perimeter tint, focus halos, and calm background ambient wash.',
+    isMainSystemTheme: true,
+  },
+  {
+    id: 'sunrise_horizon_amber',
+    nameAr: 'عنبر شروق الأفق الذهبي',
+    nameEn: 'Sunrise Horizon Amber',
+    hex: '#F5A63B',
+    rgb: '245, 166, 59',
+    ralCode: 'RAL 1033 (Dahlia Yellow)',
+    sourceElementAr: 'إشراقة الشمس الذهبية الساطعة فوق خط الأفق الأيسر',
+    sourceElementEn: 'Radiant golden sunrise break over the left horizon',
+    architecturalRoleAr: 'نقطة الجذب والتمييز الدافئة للأيقونات النشطة ومؤشرات الإنجاز.',
+    architecturalRoleEn: 'Warm luminous highlight for active icons and status beacons.',
+    isMainSystemTheme: true,
+  },
+  {
+    id: 'terracotta_sunrise_cta',
+    nameAr: 'برتقالي الغروب الدافئ (أزرار التفاعل)',
+    nameEn: 'Warm Horizon Terracotta CTA',
+    hex: '#D97836',
+    rgb: '217, 120, 54',
+    ralCode: 'RAL 2003 / NCS S 1570-Y60R',
+    sourceElementAr: 'التوهج الممزوج بين قرص الشمس والأفق الساحلي',
+    sourceElementEn: 'Concentrated solar horizon glow for high-contrast CTAs',
+    architecturalRoleAr: 'لون الأزرار الرئيسية (CTA) عالي التباين ومتوافق مع النص الأبيض.',
+    architecturalRoleEn: 'High-contrast WCAG AA primary action accent over dark and light surfaces.',
+    isMainSystemTheme: true,
+  },
+  {
+    id: 'dusk_coral_rose',
+    nameAr: 'وردي مرجاني شفق السحاب',
+    nameEn: 'Dusk Coral Horizon Rose',
+    hex: '#C76D7E',
+    rgb: '199, 109, 126',
+    ralCode: 'RAL 3014 (Antique Pink)',
+    sourceElementAr: 'حزم السحب الوردية الدافئة فوق خط الأفق المضيء',
+    sourceElementEn: 'Warm rose-peach cloud bands transitioning above the sunrise',
+    architecturalRoleAr: 'تدرج لوني مكمل يربط بين برودة النيلي وحرارة العنبر الذهبي.',
+    architecturalRoleEn: 'Harmonic chromatic bridge between cool twilight indigo and warm amber.',
+    isMainSystemTheme: true,
+  },
+];
+
 export const EXTRACTED_IMAGE_PALETTE: ExtractedColorItem[] = [
   {
     id: 'crimson_beam',

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   CheckCircle2,
@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Eye,
   FileCheck2,
+  FileDown,
   ImageDown,
   Languages,
   PenLine,
@@ -18,6 +19,7 @@ import { DEFAULT_COMPANY_LOGO } from '../data/defaults';
 import type { Lang, SystemSettings, VoucherPayload } from '../types';
 import { formatEGP, numberToWordsEGP } from '../utils/calculations';
 import { buildVoucherVerificationUrl } from '../utils/digitalVerify';
+import { exportElementToPdf } from '../utils/pdfExport';
 import { MakCopyrightBadge } from './MakCopyrightBadge';
 import { SignaturePad } from './SignaturePad';
 
@@ -122,8 +124,8 @@ export const VoucherDocument: React.FC<VoucherDocumentProps> = ({
       <header className="blueprint-bg text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-[#c4cdd5]/40">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="logo-badge rounded-xl p-2 shrink-0">
-              <img src={logoSrc} alt={settings.brandName} className="h-12 w-auto object-contain" />
+            <div className="logo-badge w-14 h-14 sm:w-16 sm:h-16 rounded-full p-1.5 flex items-center justify-center shrink-0 overflow-hidden ring-2 ring-white/30">
+              <img src={logoSrc} alt={settings.brandName} className="w-full h-full object-contain rounded-full" />
             </div>
             <div>
               <h2 dir="ltr" className="text-base sm:text-lg font-black tracking-tight text-white">
@@ -662,6 +664,8 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
   const [showQuickSign, setShowQuickSign] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const voucherSheetRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setPreviewLang(settings.lang);
@@ -740,6 +744,22 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
     }
   };
 
+  const handleDownloadPdf = async () => {
+    setExportingPdf(true);
+    try {
+      await exportElementToPdf(voucherSheetRef.current, {
+        filename: `${voucher.voucherNo}.pdf`,
+        orientation: 'portrait',
+        marginMm: 10,
+      });
+      onToast(uiAr ? `تم تحميل السند بصيغة PDF (${voucher.voucherNo}.pdf)` : `Downloaded ${voucher.voucherNo}.pdf`, 'success');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'PDF export failed', 'error');
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   return (
     <div
       role="dialog"
@@ -803,6 +823,16 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
             >
               <ImageDown className="w-3.5 h-3.5" />
               <span>{exporting ? '...' : 'PNG'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={exportingPdf}
+              onClick={handleDownloadPdf}
+              data-testid="voucher-download-pdf"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#BA1A24] hover:bg-[#9E131C] disabled:opacity-60 text-white px-3 py-2 text-xs font-extrabold cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>{exportingPdf ? '...' : 'PDF'}</span>
             </button>
             <button
               type="button"
@@ -906,28 +936,30 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({
 
         {/* Scrollable Voucher Sheet Preview */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-6">
-          <VoucherDocument
-            voucher={voucher}
-            projectName={projectName}
-            settings={settings}
-            lang={previewLang}
-            qrDataUrl={qrDataUrl}
-            verifyCode={verificationInfo?.verifyCode}
-            verifyUrl={verificationInfo?.url}
-            showSignature={showSignature}
-            showStamp={showStamp}
-            showQr={showQr}
-            showReceiptProof={showReceiptProof}
-            onOpenDigitalView={
-              onOpenDigitalView
-                ? (url) => {
-                    onClose();
-                    onOpenDigitalView(url);
-                  }
-                : undefined
-            }
-            onPreviewReceipt={onPreviewReceipt}
-          />
+          <div ref={voucherSheetRef}>
+            <VoucherDocument
+              voucher={voucher}
+              projectName={projectName}
+              settings={settings}
+              lang={previewLang}
+              qrDataUrl={qrDataUrl}
+              verifyCode={verificationInfo?.verifyCode}
+              verifyUrl={verificationInfo?.url}
+              showSignature={showSignature}
+              showStamp={showStamp}
+              showQr={showQr}
+              showReceiptProof={showReceiptProof}
+              onOpenDigitalView={
+                onOpenDigitalView
+                  ? (url) => {
+                      onClose();
+                      onOpenDigitalView(url);
+                    }
+                  : undefined
+              }
+              onPreviewReceipt={onPreviewReceipt}
+            />
+          </div>
         </div>
       </div>
     </div>

@@ -22,6 +22,7 @@ import type {
   Drawing,
   DrawingStatus,
   Expense,
+  FloorPlanProject,
   InvoiceDoc,
   Payment,
   Project,
@@ -39,9 +40,11 @@ import type {
   Worker,
 } from './types';
 import {
+  analyzeBoqCostVariance,
   analyzeItemPriceVariance,
   evaluateContractorAlerts,
   getEgyptDateISO,
+  matchPurchaseActualPrice,
 } from './utils/calculations';
 import { parseVerificationSearch } from './utils/digitalVerify';
 import { playReminderChime, uid, type UploadedFilePayload } from './utils/fileHelpers';
@@ -53,11 +56,14 @@ import {
   type EncryptedVaultEnvelope,
 } from './utils/storageCrypto';
 import { buildAccountGreeting } from './utils/userGreeting';
+import { triggerSafePrint } from './utils/pdfExport';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { DashboardView } from './components/DashboardView';
 import { DigitalVerificationView } from './components/DigitalVerificationView';
 import { DrawingsView } from './components/DrawingsView';
 import { ExpensesView } from './components/ExpensesView';
 import { FinishingElectricalSpecsView } from './components/FinishingElectricalSpecsView';
+import { FloorPlanStudioView } from './components/FloorPlanStudioView';
 import { Footer } from './components/Footer';
 import { GeologyClimateAiView } from './components/GeologyClimateAiView';
 import { Header } from './components/Header';
@@ -78,14 +84,23 @@ import {
 import { PaymentsView, paymentToVoucher } from './components/PaymentsView';
 import { ProjectsView } from './components/ProjectsView';
 import { PurchasesView } from './components/PurchasesView';
+import { ReportsView } from './components/ReportsView';
 import { SecurityLockView } from './components/SecurityLockView';
 import { SiteLogsView } from './components/SiteLogsView';
 import { PrintBookletContainer, SystemBookletModal } from './components/SystemBookletModal';
 import { VoucherModal } from './components/VoucherModal';
 import { WoodworkAndFurnitureView } from './components/WoodworkAndFurnitureView';
+import {
+  isTabVisible,
+  resolveFirstVisibleTabInNav,
+  resolveParentNavTab,
+  WorkspaceSubNav,
+  type ReportSubTab,
+} from './components/WorkspaceSubNav';
 
 const STORAGE_KEY = 'precise_eng_state_v2';
 const ZERO_RESET_FLAG = 'precise_zero_reset_2026_v1';
+const THEME_MIGRATION_V2 = 'precise_eng_twilight_theme_v1';
 
 function mergeParsedAppState(parsed: Partial<AppState>, initial: AppState): AppState {
   const alreadyZeroReset = localStorage.getItem(ZERO_RESET_FLAG) === 'done';
@@ -180,10 +195,17 @@ function mergeParsedAppState(parsed: Partial<AppState>, initial: AppState): AppS
     };
   });
 
+  const shouldMigrateTheme = localStorage.getItem(THEME_MIGRATION_V2) !== 'applied';
+  if (shouldMigrateTheme) {
+    localStorage.setItem(THEME_MIGRATION_V2, 'applied');
+  }
+
   const cleanedSettings: SystemSettings = {
     ...initial.settings,
     ...(parsed.settings || {}),
-    themePreset: parsed.settings?.themePreset || 'architectural_crimson',
+    themePreset: shouldMigrateTheme
+      ? 'twilight_horizon'
+      : parsed.settings?.themePreset || 'twilight_horizon',
     tabLabels: cleanedTabLabels,
   };
 
@@ -286,11 +308,13 @@ function loadInitialStorageBoot(): {
           canExportData: true,
         },
       }));
+      const shouldMigrateTheme = localStorage.getItem(THEME_MIGRATION_V2) !== 'applied';
       const shellState: AppState = {
         ...initial,
         settings: {
           ...initial.settings,
           ...parsed.publicMeta.settings,
+          ...(shouldMigrateTheme ? { themePreset: 'twilight_horizon' } : {}),
         },
         security: {
           ...initial.security!,
@@ -327,6 +351,11 @@ export default function App() {
   const lastActivityAtRef = useRef<number>(Date.now());
 
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const [reportSubTab, setReportSubTab] = useState<ReportSubTab>('executive');
+  const handleSelectReportSubTab = useCallback((sub: ReportSubTab) => {
+    setReportSubTab(sub);
+    setActiveTab('reports');
+  }, []);
   const [verifySearch, setVerifySearch] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.search : ''
   );
@@ -419,10 +448,21 @@ export default function App() {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [state.settings.lang]);
 
-  // Sync theme preset attribute on HTML root
+  // Sync theme preset attribute on HTML root and browser theme-color
   useEffect(() => {
-    const theme = state.settings.themePreset || 'architectural_crimson';
+    const theme = state.settings.themePreset || 'twilight_horizon';
     document.documentElement.setAttribute('data-theme', theme);
+    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+    if (metaThemeColor) {
+      metaThemeColor.setAttribute(
+        'content',
+        theme === 'classic_navy'
+          ? '#0b2242'
+          : theme === 'architectural_crimson'
+            ? '#141923'
+            : '#171b3d'
+      );
+    }
   }, [state.settings.themePreset]);
 
   // Activity tracking for Inactivity Auto-Lock
@@ -936,29 +976,11 @@ export default function App() {
 
   const handlePrintActiveVoucher = () => {
     if (!activeVoucher) return;
-    document.body.classList.add('printing-voucher');
-    const cleanup = () => {
-      document.body.classList.remove('printing-voucher');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    window.setTimeout(() => {
-      window.print();
-      window.setTimeout(cleanup, 600);
-    }, 100);
+    triggerSafePrint('printing-voucher');
   };
 
   const handlePrintBooklet = () => {
-    document.body.classList.add('printing-booklet');
-    const cleanup = () => {
-      document.body.classList.remove('printing-booklet');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    window.setTimeout(() => {
-      window.print();
-      window.setTimeout(cleanup, 600);
-    }, 100);
+    triggerSafePrint('printing-booklet');
   };
 
   const requestConfirm = (opts: {
@@ -1000,12 +1022,23 @@ export default function App() {
     drawings: state.drawings.filter((d) => d.status !== 'approved').length,
     site: state.siteLogs.filter((l) => l.status === 'open').length,
     purchases: state.purchases.filter((p) => !p.paid).length,
-    items: state.items.filter(
-      (it) =>
+    items: state.items.filter((it) => {
+      const hasMarketAlert =
         typeof it.marketPrice === 'number' &&
         it.marketPrice > 0 &&
-        analyzeItemPriceVariance(it.price, it.marketPrice, 10).severity === 'critical'
-    ).length,
+        analyzeItemPriceVariance(it.price, it.marketPrice, 10).severity === 'critical';
+      const effectiveMarket =
+        typeof it.marketPrice === 'number' && it.marketPrice > 0 ? it.marketPrice : it.price;
+      const matched = matchPurchaseActualPrice(it, state.purchases);
+      const effectiveActual =
+        typeof it.actualPrice === 'number' && it.actualPrice > 0
+          ? it.actualPrice
+          : matched !== null
+            ? matched
+            : it.price;
+      const qty = typeof it.estimatedQty === 'number' && it.estimatedQty > 0 ? it.estimatedQty : 1;
+      return hasMarketAlert || analyzeBoqCostVariance(effectiveMarket, effectiveActual, qty, 10).exceedsThreshold;
+    }).length,
     contractors: state.settings.contractAlertsEnabled !== false ? contractorAlerts.urgentCount : 0,
   };
 
@@ -1058,6 +1091,7 @@ export default function App() {
           brandName={state.settings.brandName}
           brandSubtitle={state.settings.brandSubtitle}
           lang={state.settings.lang}
+          themePreset={state.settings.themePreset || 'twilight_horizon'}
           isVaultEncrypted={Boolean(pendingVault)}
           onUnlockVault={handleUnlockVault}
           onUnlock={handleUnlockSystem}
@@ -1102,6 +1136,7 @@ export default function App() {
         <Header
           activeTab={activeTab}
           onSelectTab={setActiveTab}
+          onSelectReportSubTab={handleSelectReportSubTab}
           settings={state.settings}
           activeUser={activeUser}
           nowMs={nowMs}
@@ -1121,14 +1156,21 @@ export default function App() {
           onUpdateSettings={updateSettings}
         />
 
-        <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-5">
+        <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto px-2.5 sm:px-5 py-3.5 sm:py-5">
+          <WorkspaceSubNav
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            settings={state.settings}
+            badges={badges}
+          />
+
+          <AppErrorBoundary lang={state.settings.lang} onResetHome={() => setActiveTab('dashboard')}>
+
           {activeTab === 'dashboard' && (
             <DashboardView
               state={state}
               nowMs={nowMs}
               onNavigate={setActiveTab}
-              onOpenCloudSync={() => setShowCloudSync(true)}
-              onOpenBooklet={() => setShowBooklet(true)}
               onTriggerReminder={handleTriggerReminderNow}
             />
           )}
@@ -1163,6 +1205,31 @@ export default function App() {
                 });
               }}
               onNavigate={setActiveTab}
+            />
+          )}
+
+          {activeTab === 'floorplan' && (
+            <FloorPlanStudioView
+              state={state}
+              onSavePlan={(plan: FloorPlanProject) => {
+                setState((prev) => {
+                  const existing = prev.floorPlans || [];
+                  const exists = existing.some((p) => p.id === plan.id);
+                  const nextPlans = exists
+                    ? existing.map((p) => (p.id === plan.id ? plan : p))
+                    : [plan, ...existing];
+                  return { ...prev, floorPlans: nextPlans };
+                });
+              }}
+              onDeletePlan={(id: string) => {
+                setState((prev) => ({
+                  ...prev,
+                  floorPlans: (prev.floorPlans || []).filter((p) => p.id !== id),
+                }));
+                showToast(isAr ? 'تم حذف المخطط المحفوظ.' : 'Saved floor plan deleted.', 'info');
+              }}
+              onPushToInvoice={handlePushToInvoice}
+              onToast={showToast}
             />
           )}
 
@@ -1582,6 +1649,15 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'reports' && (
+            <ReportsView
+              state={state}
+              initialSubTab={reportSubTab}
+              onNavigate={setActiveTab}
+              onToast={showToast}
+            />
+          )}
+
           {activeTab === 'security' && (
             <SecurityLockView
               security={securityState}
@@ -1595,12 +1671,18 @@ export default function App() {
               onToast={showToast}
             />
           )}
+          </AppErrorBoundary>
         </main>
 
         <div className="relative z-10">
           <Footer settings={state.settings} />
         </div>
-        <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} settings={state.settings} />
+        <MobileBottomNav
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          onSelectReportSubTab={handleSelectReportSubTab}
+          settings={state.settings}
+        />
       </div>
 
       {/* Official Voucher Print Root */}
@@ -1696,6 +1778,11 @@ export default function App() {
         settings={state.settings}
         onSaveSettings={(nextSettings) => {
           setState((prev) => ({ ...prev, settings: nextSettings }));
+          if (!isTabVisible(activeTab, nextSettings)) {
+            const fallback =
+              resolveFirstVisibleTabInNav(resolveParentNavTab(activeTab), nextSettings) || 'dashboard';
+            setActiveTab(fallback);
+          }
           showToast(isAr ? 'تم حفظ إعدادات النظام وتخصيص الأقسام.' : 'Settings saved.', 'success');
         }}
         onResetDefaults={() => {

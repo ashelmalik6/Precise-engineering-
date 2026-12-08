@@ -28,14 +28,16 @@ export const MakCopyrightBadge: React.FC<MakCopyrightBadgeProps> = ({
   return (
     <div className={wrapperClass} data-testid="mak-copyright">
       {customMakLogo ? (
-        <img
-          src={customMakLogo}
-          alt="MAK Gold Logo"
-          className="h-6 w-auto max-w-[84px] object-contain rounded"
-        />
+        <span className="w-8 h-8 rounded-full bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden">
+          <img
+            src={customMakLogo}
+            alt="MAK Gold Logo"
+            className="w-full h-full object-contain rounded-full"
+          />
+        </span>
       ) : (
         <span
-          className="inline-flex items-center shrink-0"
+          className="w-8 h-8 rounded-full bg-amber-400/15 border border-amber-400/35 p-1 inline-flex items-center justify-center shrink-0"
           dangerouslySetInnerHTML={{ __html: MAK_LOGO_SVG }}
         />
       )}

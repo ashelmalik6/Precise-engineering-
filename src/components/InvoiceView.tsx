@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   Copy,
   ExternalLink,
+  FileDown,
   FileText,
   FolderOpen,
   Plus,
@@ -18,6 +19,7 @@ import type { AppState, InvoiceDoc, InvoiceDocType, InvoiceLineItem, SystemSetti
 import { calculateInvoiceSubtotal, formatEGP, getEgyptDateISO } from '../utils/calculations';
 import { buildInvoiceVerificationUrl } from '../utils/digitalVerify';
 import { readFileAsDataUrl, uid } from '../utils/fileHelpers';
+import { exportElementToPdf, triggerSafePrint } from '../utils/pdfExport';
 import { DocumentQrModal } from './DigitalVerificationView';
 import { MakCopyrightBadge } from './MakCopyrightBadge';
 import { SignaturePad } from './SignaturePad';
@@ -51,6 +53,8 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({
   const [msgQrDataUrl, setMsgQrDataUrl] = useState('');
   const [verifyQrDataUrl, setVerifyQrDataUrl] = useState('');
   const [showQrModal, setShowQrModal] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const a4SheetRef = useRef<HTMLElement | null>(null);
 
   const associatedProjectName = useMemo(
     () => projects.find((p) => p.id === currentInvoice.projectId)?.name || '',
@@ -158,8 +162,26 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({
   };
 
   const handlePrintA4 = () => {
-    document.body.classList.remove('printing-voucher');
-    window.print();
+    triggerSafePrint();
+  };
+
+  const handleDownloadPdf = async () => {
+    setExportingPdf(true);
+    try {
+      await exportElementToPdf(a4SheetRef.current, {
+        filename: `${currentInvoice.number || 'invoice'}.pdf`,
+        orientation: 'portrait',
+        marginMm: 8,
+      });
+      onToast(
+        isAr ? `تم تحميل ملف PDF بنجاح (${currentInvoice.number}.pdf)` : `Downloaded ${currentInvoice.number}.pdf`,
+        'success'
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : isAr ? 'تعذر تصدير ملف PDF.' : 'PDF export failed.', 'error');
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   const handleCopySummary = async () => {
@@ -281,10 +303,23 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={handlePrintA4}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0b2242] hover:bg-[#1e4e8c] text-white px-4 py-2 text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer"
+              disabled={exportingPdf}
+              onClick={handleDownloadPdf}
+              data-testid="invoice-download-pdf-btn"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#BA1A24] hover:bg-[#9E131C] disabled:opacity-60 text-white px-4 py-2 text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer whitespace-nowrap"
             >
-              <Printer className="w-4 h-4" /> {isAr ? 'طباعة A4 / PDF' : 'Print A4 / PDF'}
+              <FileDown className="w-4 h-4" />
+              <span>
+                {exportingPdf ? (isAr ? 'جاري التصدير...' : 'Exporting...') : isAr ? 'تحميل PDF' : 'Save PDF'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintA4}
+              data-testid="invoice-print-btn"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0b2242] hover:bg-[#1e4e8c] text-white px-4 py-2 text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer whitespace-nowrap"
+            >
+              <Printer className="w-4 h-4" /> {isAr ? 'طباعة A4' : 'Print A4'}
             </button>
           </div>
         </div>
@@ -410,14 +445,15 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({
 
       {/* A4 Printable Invoice / Progress Certificate Sheet (ZERO TAX) */}
       <section
+        ref={a4SheetRef}
         className="print-a4-sheet mx-auto max-w-[920px] rounded-2xl bg-white border border-slate-300 shadow-lg overflow-hidden"
         data-testid="a4-invoice-sheet"
       >
         {/* Top Brand Letterhead */}
         <div className="blueprint-bg text-white p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b-4 border-[#c4cdd5]">
           <div className="flex items-center gap-3.5">
-            <div className="logo-badge rounded-xl p-2 shrink-0">
-              <img src={logoSrc} alt={settings.brandName} className="h-14 w-auto max-w-[165px] object-contain" />
+            <div className="logo-badge w-16 h-16 sm:w-20 sm:h-20 rounded-full p-1.5 flex items-center justify-center shrink-0 overflow-hidden ring-2 ring-white/30">
+              <img src={logoSrc} alt={settings.brandName} className="w-full h-full object-contain rounded-full" />
             </div>
             <div>
               <h3 dir="ltr" className="text-xl font-black tracking-tight">{settings.brandName}</h3>

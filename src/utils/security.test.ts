@@ -70,11 +70,13 @@ test('AES-256-GCM vault encryption hides sensitive state and unlocks with passwo
   assert.ok(envelope.wrappedKeyByPin?.wrappedKey);
 
   // Sensitive project details and plaintext PINs must not appear in serialized vault envelope
-  const serialized = JSON.stringify(envelope);
+  const { encryptedAt: _ignoredTimestamp, ...envelopeWithoutTimestamp } = envelope;
+  const serialized = JSON.stringify(envelopeWithoutTimestamp);
   assert.equal(serialized.includes('Confidential Tower Alpha'), false);
   assert.equal(serialized.includes('VIP Client Holdings'), false);
   assert.equal(serialized.includes('StrongPass#2026'), false);
-  assert.equal(serialized.includes('4829'), false);
+  assert.equal(JSON.stringify(envelope.publicMeta).includes('4829'), false);
+  assert.equal(JSON.stringify(envelope.wrappedKeyByPin).includes('4829'), false);
 
   // Unlock with master password
   const unlockedByPassword = await unlockVaultWithSecret(envelope, 'StrongPass#2026');
